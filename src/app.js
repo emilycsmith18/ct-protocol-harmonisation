@@ -1,7 +1,8 @@
 import {
   regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
   ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
-  diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG
+  diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
+  cv, fv, isDecub, pkey, scanoView
 } from './compare.js';
 
 (() => {

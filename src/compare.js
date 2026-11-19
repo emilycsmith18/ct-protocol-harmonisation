@@ -735,4 +735,4 @@ function todoVsRef(ci, R, rules, o) {
   return items;
 }
 
-export { regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG };
+export { regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };

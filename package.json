@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node --check src/parser.js && node --check src/parser.worker.js && node --check src/compare.js && node --check src/app.js && vite build"
+    "check": "node scripts/check-module-boundary.mjs && node --check src/parser.js && node --check src/parser.worker.js && node --check src/compare.js && node --check src/app.js && vite build"
   },
   "devDependencies": {
     "vite": "^8.3.8"
