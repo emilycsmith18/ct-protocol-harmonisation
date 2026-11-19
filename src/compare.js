@@ -168,43 +168,11 @@ function aecPresets(exp) {
   return m;
 }
 
-/* The agreement figures and matrix states only count settings that can reach a review list under the current options:
-   monitoring scans count kV and mA only (not their recons); the recon count is ignored; recons count where they would be paired (with the
-   slice toggle on, recon sets on at least half the scanners with that series, and a missing one counts as a difference;
-   with it off, only recon sets every scanner with that series has). */
-const MONITOR_T = new Set(['SureStart', 'SandV', 'SandS']);
-function acqSigs(r, o) {
-  const present = r.cells.filter(Boolean);
-  const slices = (o.reconGroups || []).includes('slices');
-  const listed = new Set(RECON_LISTED);
-  const rkey = rc => { const m = new Map(rc.fields); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
-  const keep = [];
-  const nSi = Math.max(0, ...present.map(c => c.series.length));
-  for (let si = 0; si < nSi; si++) {
-    const withS = present.filter(c => c.series[si] && c.series[si].recons);
-    const n = new Map();
-    withS.forEach(c => new Set(c.series[si].recons.map(rkey)).forEach(k => n.set(k, (n.get(k) || 0) + 1)));
-    keep[si] = new Set([...n].filter(([, v]) => (slices ? v * 2 >= withS.length : v === withS.length)).map(([k]) => k));
-  }
-  for (const c of present) {
-    c.sig = JSON.stringify(c.series.map((s, si) => {
-      const f = s.fields.filter(([k, v]) => v !== '' && !/^R\d+ /.test(k) && k !== 'Recons (n)' && (!MONITOR_T.has(s.type) || k === 'type' || k === 'kV' || k === 'AEC / mA')).map(([k, v]) => [k, v]);
-      if (s.recons && !MONITOR_T.has(s.type)) {
-        const recs = s.recons.filter(rc => keep[si].has(rkey(rc)))
-          .map(rc => [rkey(rc), rc.fields.filter(([k, v]) => v !== '' && listed.has(k)).map(([k, v]) => [k, v])])
-          .map(x => JSON.stringify(x));
-        if (slices) f.push(['recon sets', [...keep[si]].filter(k => s.recons.some(rc => rkey(rc) === k)).sort().join(',')]);
-        f.push(['recons', [...new Set(recs)].sort()]); // how many copies of a recon there are is not listed
-      }
-      return f;
-    }));
-  }
-}
 /* Main comparison. exps: [{id, label, phase, ...parsed}], ref: export id or 'majority'. */
 /* Body-part order used by the EP export: Head, Neck, Chest, Abdomen, Pelvis, Leg, Other, then anything else. */
 const REGION_RANK = ['head', 'neck', 'chest', 'abdomen', 'pelvis', 'arm', 'leg', 'other'];
 function regionRank(region) { const s = String(region || '').toLowerCase().replace(/^(adult|child|trauma)\s+/, '').trim(); const i = REGION_RANK.indexOf(s); return i < 0 ? REGION_RANK.length : i; }
-function compareAll(exps, o, ref) {
+function compareAll(exps, o, ref, noPairwise) {
   const preps = exps.map(e => ({ exp: e, ...buildProtocols(e, o), aec: aecPresets(e) }));
   const N = preps.length;
   const rowsMap = new Map();
@@ -217,7 +185,6 @@ function compareAll(exps, o, ref) {
   });
   const refIdx = ref === 'majority' ? -1 : preps.findIndex(p => p.exp.id === ref);
   const rows = [...rowsMap.values()];
-  for (const r of rows) acqSigs(r, o);
   for (const r of rows) {
     const present = r.cells.filter(Boolean);
     const names = new Map();
@@ -228,43 +195,47 @@ function compareAll(exps, o, ref) {
     r.region = majorityValue(present.map(c => c.region || '')) || present[0].region || '';
     r.nPresent = present.length;
     r.states = new Array(N).fill('na');
+    // Provisional: 'diff' = to be compared; settled below from what the review lists would contain.
     if (refIdx >= 0) {
       const rc = r.cells[refIdx];
-      r.refSig = rc ? rc.sig : null;
       r.cells.forEach((c, i) => {
         if (i === refIdx) r.states[i] = c ? 'ref' : 'na';
         else if (!rc) r.states[i] = c ? 'extra' : 'na';
-        else r.states[i] = !c ? 'missing' : c.sig === rc.sig ? 'same' : 'diff';
+        else r.states[i] = !c ? 'missing' : 'diff';
       });
     } else {
-      const groups = new Map();
-      present.forEach(c => groups.set(c.sig, (groups.get(c.sig) || 0) + 1));
-      const sorted = [...groups.entries()].sort((a, b) => b[1] - a[1]);
       const common = present.length * 2 >= N;
-      const unique = sorted.length === 1 || sorted[0][1] > sorted[1][1];
-      r.refSig = common && unique ? sorted[0][0] : null;
-      r.cells.forEach((c, i) => {
-        if (!common) r.states[i] = c ? 'extra' : 'na';
-        else if (!c) r.states[i] = 'missing';
-        else if (!r.refSig) r.states[i] = 'split';
-        else r.states[i] = c.sig === r.refSig ? 'same' : 'diff';
-      });
+      r.cells.forEach((c, i) => { r.states[i] = !common ? (c ? 'extra' : 'na') : !c ? 'missing' : 'diff'; });
     }
-    r.anyDiff = r.states.some(s => s === 'diff' || s === 'split' || s === 'missing' || s === 'extra') || r.variants.length > 1;
   }
+  // Matrix states and agreement figures come from the review-list comparison itself, so they only count what can be listed.
+  // A protocol differs when its review list would have something on it (names, missing / uncommon protocols aside; manual
+  // rules are not applied). Majority: against all scanners; reference: against the reference counted twice (as todoVsRef);
+  // pairwise: each pair of scanners compared on their own, both ways.
+  const sub = idxs => ({ preps: idxs.map(i => preps[i]), opts: o, refIdx: -1,
+    rows: rows.map(r => ({ ...r, cells: idxs.map(i => r.cells[i]), states: idxs.map(i => (r.cells[i] ? 'diff' : 'na')) })) });
+  const settle = (r, i, kinds) => { if (r.states[i] === 'diff') r.states[i] = !kinds ? 'same' : kinds.every(k => k === 'Needs a decision') ? 'split' : 'diff'; };
+  if (refIdx >= 0) {
+    for (let i = 0; i < N; i++) if (i !== refIdx) { const d = rowDiffs(sub([i, refIdx, refIdx]), 0); for (const r of rows) settle(r, i, d.get(r.rowKey)); }
+  } else {
+    const R0 = { preps, rows, opts: o, refIdx: -1 };
+    const ds = preps.map((_, i) => rowDiffs(R0, i));
+    for (const r of rows) for (let i = 0; i < N; i++) settle(r, i, ds[i].get(r.rowKey));
+  }
+  for (const r of rows) r.anyDiff = r.states.some(s => s === 'diff' || s === 'split' || s === 'missing' || s === 'extra') || r.variants.length > 1;
   const ptOrder = { Adult: 0, Child: 1, Trauma: 2 };
   rows.sort((a, b) => (ptOrder[a.ptype] ?? 9) - (ptOrder[b.ptype] ?? 9) || a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' }) || a.occ - b.occ);
 
   // pairwise scanner-to-scanner identical acquisition (first occurrence only)
   let pairN = 0, pairSame = 0, pairStruct = 0;
-  for (const r of rows) {
-    if (r.occ !== 1) continue;
-    for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+  if (!noPairwise) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+    const S2 = sub([i, j]), di = rowDiffs(S2, 0), dj = rowDiffs(S2, 1);
+    for (const r of rows) {
       const a = r.cells[i], b = r.cells[j];
-      if (!a || !b) continue;
+      if (r.occ !== 1 || !a || !b) continue;
       pairN++;
       if (a.series.length === b.series.length) pairStruct++;
-      if (a.sig === b.sig) pairSame++;
+      if (!di.has(r.rowKey) && !dj.has(r.rowKey)) pairSame++;
     }
   }
   // pairwise AEC presets
@@ -371,11 +342,6 @@ function presetNameItem(items, area, v, peers, labelOf, seriesType) {
     items.push({ ...base, kind: 'Needs a decision', target: '', options: [...g.entries()].map(([value, scanners]) => ({ value, scanners })) });
   } else if (maj !== v.label) items.push({ ...base, kind: 'Spelling differs', target: maj });
 }
-function onlyReconDiff(c, present) {
-  // true if, ignoring every recon field, this protocol matches some other scanner's -> differences are recon-only
-  const strip = p => JSON.stringify(p.series.map(s => s.fields.filter(([k, v]) => v !== '' && !/^R\d+ |^Recons \(n\)$/.test(k))));
-  const mine = strip(c); return present.some(([x]) => x !== c && strip(x) === mine);
-}
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
 const RECON_LISTED = RECON_SIG.concat('BHC', 'OSR', 'Slice interval (mm)'); // each only present when its toggle is on
@@ -462,7 +428,18 @@ function applyRules(items, ci, R, rules, on) {
 }
 const SD_URGENT = 0.2; // Urgent if SD differs from most scanners by more than 20%
 /* Build the to-do list for export index ci from a compareAll(..., 'majority') result. */
-function todoFor(ci, R, rules) {
+/* What scanner ci's review list would hold per protocol row (rowKey -> kinds), without manual rules. Names and
+   missing / uncommon protocols are not acquisition differences; 'covered' = the difference is listed under its
+   SureExposure preset instead. */
+const NOT_ACQ = new Set(['Missing protocol', 'Uncommon protocol', 'Name differs', 'Different AEC preset name (same settings)']);
+function rowDiffs(R, ci) {
+  const covered = new Set(), out = new Map();
+  const add = (k, kind) => { if (!out.has(k)) out.set(k, []); out.get(k).push(kind); };
+  for (const x of todoFor(ci, R, [], covered)) if (x.rowKey && x.area === 'protocol' && !NOT_ACQ.has(x.kind)) add(x.rowKey, x.kind);
+  covered.forEach(k => add(k, 'covered'));
+  return out;
+}
+function todoFor(ci, R, rules, probe) {
   rules = (rules || []).filter(ruleValid);
   const items = [];
   const N = R.preps.length;
@@ -480,6 +457,9 @@ function todoFor(ci, R, rules) {
     let found = 0;
     if (lenMaj !== null && c.series.length !== lenMaj) {
       items.push({ ...proto, tier: 'important', kind: 'Series structure', param: 'Number of series', mine: `${c.series.length} (${c.series.map(s => s.type).join(', ')})`, target: String(lenMaj) }); found++;
+    } else if (lenMaj === null && present.some(([x]) => x.series.length !== c.series.length)) {
+      const groups = new Map(); present.forEach(([x, i]) => { const v = String(x.series.length); if (!groups.has(v)) groups.set(v, []); groups.get(v).push(labelOf(i)); });
+      items.push({ ...proto, tier: 'important', kind: 'Needs a decision', param: 'Number of series', mine: `${c.series.length} (${c.series.map(s => s.type).join(', ')})`, target: '', options: [...groups.entries()].map(([value, scanners]) => ({ value, scanners })) }); found++;
     }
     c.series.forEach((s, si) => {
       const peers = present.filter(([x]) => x.series[si]);
@@ -498,12 +478,12 @@ function todoFor(ci, R, rules) {
           const sameSettings = vals.every(v => v === mine);
           // Same preset spelt differently -> a preset naming fix (SureExposure section), not a protocol change.
           const rawMajN = majorityValue(rawVals.map(pkey));
-          if (isPreset && rawMajN !== null && rawMajN === pkey(rawMine)) { found++; continue; } // covered by the SureExposure section
+          if (isPreset && rawMajN !== null && rawMajN === pkey(rawMine)) { found++; if (probe && !sameSettings) probe.add(r.rowKey); continue; } // covered by the SureExposure section
           if (isPreset && rawMaj !== null && rawMaj !== rawMine && sameSettings) {
             items.push({ ...proto, tier: 'tidy', kind: 'Different AEC preset name (same settings)', series: si + 1, seriesType: s.type, param: 'mA / AEC preset', mine: rawMine, target: rawMaj }); found++; continue;
           }
           if (sameSettings) continue;
-          if (isPreset && rawMaj === rawMine) { found++; continue; }
+          if (isPreset && rawMaj === rawMine) { found++; if (probe) probe.add(r.rowKey); continue; }
           if (isPreset && rawMajN !== null && rawMajN !== pkey(rawMine)) {
             const tgt = majorityValue(rawVals.filter(v => pkey(v) === rawMajN)) || rawVals.find(v => pkey(v) === rawMajN);
             items.push({ ...proto, tier: tierFor('mA / AEC preset', s.type), kind: 'Different AEC preset', series: si + 1, seriesType: s.type, param: 'mA / AEC preset', mine: rawMine, target: tgt }); found++; continue;
@@ -573,7 +553,6 @@ function todoFor(ci, R, rules) {
         }
       }
     });
-    if (!found && st === 'diff' && !onlyReconDiff(c, present, R)) items.push({ ...proto, tier: 'important', kind: 'Differs from majority', param: 'Acquisition', mine: 'Differs from the most common setting', target: 'Open the protocol to compare' });
   }
   // AEC presets (SureExposure tables), same-named presets on 2+ scanners
   for (const [k, v] of normPresets(R.preps[ci].exp, 'se')) {
@@ -780,7 +759,7 @@ function todoVsRef(ci, R, rules, o) {
   const ri = R.refIdx; if (ri < 0) return todoFor(ci, R, rules);
   if (ci === ri) return [];
   const me = R.preps[ci].exp, ref = R.preps[ri].exp, rl = ref.label;
-  const R2 = compareAll([me, ref, { ...ref, id: ref.id + '#ref2' }], o, 'majority');
+  const R2 = compareAll([me, ref, { ...ref, id: ref.id + '#ref2' }], o, 'majority', true);
   const items = todoFor(0, R2, rules);
   items.forEach(x => {
     if (x.kind === 'Missing protocol' || x.kind === 'Missing preset') x.target = 'On ' + rl;
