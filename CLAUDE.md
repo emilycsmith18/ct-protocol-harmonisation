@@ -13,7 +13,7 @@ Unless Em explicitly asks for something different:
 5. For UI/interaction changes, check the affected behaviour in the local Vite app when practical.
 6. Commit with a concise message and push `main`.
 
-8. Confirm the push/deployment result from the command output, then tell Em what changed and what was checked.
+
 
 
 
