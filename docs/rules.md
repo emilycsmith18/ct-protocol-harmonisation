@@ -17,7 +17,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
-- Optional toggles add scouts, S&V, SureStart/S&S, injector details, reconstruction details and workflow defaults.
+- Optional toggles add SPRs (scan projection radiographs), S&V, SureStart/S&S, injector details, reconstruction details and workflow defaults.
 
 ## Matching
 
@@ -25,7 +25,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Normalisation ignores case, spacing and most punctuation, but does **not** guess that differently named protocols are renames of one another.
 - Repeated protocol names are matched in occurrence order.
 - Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings.
-- Scout series are matched by tube angle.
+- SPR (scout) series are matched by tube angle.
 
 ## Comparison basis
 
@@ -53,7 +53,7 @@ SureExposure and SureIQ presets are compared separately as well as being resolve
 
 - **Urgent:** only an SD/noise-target difference greater than 20% from the target.
 - **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type and preset setting differences.
-- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction differences, scout tasks, workflow differences and different preset names with equivalent settings.
+- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction differences, SPR tasks, workflow differences and different preset names with equivalent settings.
 
 Exactly 20% is currently not treated as Urgent.
 
@@ -65,7 +65,7 @@ Rules can target:
 
 - SureExposure presets
 - protocol series
-- protocol scouts
+- protocol SPRs
 
 They can require a particular value or explicitly allow any value. Rules are stored in the user's browser and do not change the headline agreement figures.
 
