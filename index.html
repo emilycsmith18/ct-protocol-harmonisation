@@ -47,7 +47,7 @@
       <label class="tog" title="Names containing QA, phantom, calibration, research, service, test or backup"><input type="checkbox" id="optNonClin"><span>QA / non-clinical <i class="n" id="nNonClin"></i></span></label>
     </div>
     <div class="optgroup"><span class="lab">Series</span>
-      <label class="tog" title="Scanogram kV and mA, matched by tube angle"><input type="checkbox" id="optScouts"><span>Scouts</span></label>
+      <label class="tog" title="Scan projection radiograph (SPR) kV and mA, matched by tube angle"><input type="checkbox" id="optScouts"><span>SPRs</span></label>
       <label class="tog" title="SandV (shuttle and volume) series"><input type="checkbox" id="optSandV"><span>S&amp;V</span></label>
       <label class="tog" title="SureStart monitoring and S&amp;S series"><input type="checkbox" id="optBolus"><span>SureStart / S&amp;S</span></label>
       <label class="tog" title="Injector contrast presets: flow rate, volume, concentration, duration, ratio"><input type="checkbox" id="optContrast"><span>Injector / contrast</span></label>
@@ -71,7 +71,7 @@
           <dt>Trauma</dt><dd>Protocols in the Trauma patient-type tab, and any protocol with &ldquo;Trauma&rdquo; or &ldquo;Bastion&rdquo; in its name. The number shows how many protocols this would add.</dd>
           <dt>Subtraction</dt><dd>On by default. Untick to leave out any protocol with &ldquo;Subtraction&rdquo; in its name. The number shows how many protocols this matches.</dd>
           <dt>QA / non-clinical</dt><dd>Protocols whose names contain QA, phantom, calibration, research, service, test or backup.</dd>
-          <dt>Scouts</dt><dd>Scanogram kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA scout rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
+          <dt>SPRs</dt><dd>Scan projection radiograph (SPR, also called scout, scanogram or topogram) kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA SPR rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
           <dt>S&amp;V</dt><dd>SandV series: kV, mA, collimation, pitch and rotation.</dd>
           <dt>SureStart / S&amp;S</dt><dd>SureStart monitoring and S&amp;S series: kV, mA, collimation, pitch, rotation, plus SureStart mode, interval and trigger thresholds. On the review lists only kV and mA differences are listed for these.</dd>
           <dt>Injector / contrast</dt><dd>The injector contrast preset linked to each protocol: preset name, phase, flow rate, volume, concentration, duration, ratio and formula.</dd>
@@ -174,7 +174,7 @@
       <p class="note" style="margin:0 0 8px">Rules you set here replace the comparison target on the review lists: a setting can be required to have a fixed value, or allowed to differ. Names match if they contain any of the comma-separated words, in the protocol name or its category. Agreement figures are not changed. Rules are saved in this browser.</p>
       <ul id="rulesList" class="rules"></ul>
       <div class="ruleform" id="ruleForm">
-        <label><span class="lab">Applies to</span><select id="rOn"><option value="preset">SureExposure presets</option><option value="series">Protocol series</option><option value="scout">Protocol scouts</option></select></label>
+        <label><span class="lab">Applies to</span><select id="rOn"><option value="preset">SureExposure presets</option><option value="series">Protocol series</option><option value="scout">Protocol SPRs</option></select></label>
         <label class="grow"><span class="lab">Name or category contains</span><input type="text" id="rMatch" placeholder="e.g. ECG Cardiac Standard, or extremity, hand"></label>
         <label><span class="lab">Patient</span><select id="rPtype"><option value="">Adult and child</option><option value="Adult">Adult</option><option value="Child">Child</option></select></label>
         <label><span class="lab">Setting</span><select id="rSetting"></select></label>

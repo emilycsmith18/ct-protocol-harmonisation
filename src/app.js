@@ -43,6 +43,8 @@ const DB = {
 };
 
 /* ---------- state ---------- */
+// Series types as shown to users: vendor-neutral name for the scout image.
+const typeName = t => (t === 'Scanogram' ? 'SPR' : t);
 const DEFAULTS = { includeSandV: false, includeBolus: false, phase: null, picks: [], todo: null, excludeTrauma: true, excludeNonClinical: true, includeScouts: false, includeWorkflow: false, ptype: '', region: '', q: '', onlyDiff: false };
 const S = { exports: [], settings: { ...DEFAULTS, ...loadSettings() }, result: null, todos: [], showAll: false };
 
@@ -212,7 +214,7 @@ function renderExports() {
   }).join('');
   $('exportsTable').innerHTML = `<div class="tablebox"><table class="exports">
     <thead><tr><th><span class="sr" title="Include in comparison">Use</span></th><th>Scanner</th><th>Tag</th><th>Report date</th><th>Model · software</th>
-    <th class="num" title="Exam plans in every tree (User, Default, Service)">All plans</th><th class="num">User plans</th><th class="num" title="Series in every tree, scanograms excluded">Series</th><th class="num" title="Entries in the User SureExposure tables, adult and child">SureExposure presets</th><th class="num" title="User plans compared after exclusions">Compared</th><th>Source</th><th></th></tr></thead>
+    <th class="num" title="Exam plans in every tree (User, Default, Service)">All plans</th><th class="num">User plans</th><th class="num" title="Series in every tree, SPRs excluded">Series</th><th class="num" title="Entries in the User SureExposure tables, adult and child">SureExposure presets</th><th class="num" title="User plans compared after exclusions">Compared</th><th>Source</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = User protocols left after the exclusions below.</p>`;
 }
@@ -335,7 +337,7 @@ function renderDash() {
 $('bars').addEventListener('click', e => { const b = e.target.closest('button.urg'); if (!b) return; S.settings.todo = S.result.preps[+b.dataset.i].exp.id; saveSettings(); renderTodo(); unfold('todoPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
 
 /* ---------- to-do ---------- */
-const TIERS = [['urgent', 'Urgent', 'SD (noise target) more than 20% different from most scanners'], ['important', 'Important', 'Other dose-related settings (pitch, rotation time, collimation, non-helical kV/mA, series type) and every other SureExposure / SureIQ preset setting'], ['tidy', 'Tidy-up', 'All renames and spelling fixes (protocols and presets), reconstruction settings, missing or extra protocols, scanograms, workflow. SureStart / bolus-tracking series: kV and mA only']];
+const TIERS = [['urgent', 'Urgent', 'SD (noise target) more than 20% different from most scanners'], ['important', 'Important', 'Other dose-related settings (pitch, rotation time, collimation, non-helical kV/mA, series type) and every other SureExposure / SureIQ preset setting'], ['tidy', 'Tidy-up', 'All renames and spelling fixes (protocols and presets), reconstruction settings, missing or extra protocols, SPRs, workflow. SureStart / bolus-tracking series: kV and mA only']];
 function todoIdx() { const R = S.result; if (focusOn()) return S.focus; let i = R.preps.findIndex(p => p.exp.id === S.settings.todo); return i < 0 ? 0 : i; }
 const TIER_NAME = { urgent: 'Urgent', important: 'Important', tidy: 'Tidy-up' };
 const activeAreas = () => AREAS.filter(a => a[0] !== 'iq' || S.settings.includeSureIQ);
@@ -384,7 +386,7 @@ function usedTxt(area, x) {
   return `<div class="kind" style="font-weight:400;margin-top:2px">${ub.length ? `Used by ${ub.length} protocol${ub.length > 1 ? 's' : ''}: ${esc(ub.slice(0, 12).join(', '))}${ub.length > 12 ? ', \u2026' : ''}` : 'Not used by any protocol'}</div>`;
 }
 function todoRow(x) {
-  const where = x.area === 'protocol' ? (x.series ? `${x.series} · ${esc(x.seriesType)}` : '<span class="muted">Whole protocol</span>') : esc(x.ptype || x.seriesType);
+  const where = x.area === 'protocol' ? (x.series ? `${x.series} · ${esc(typeName(x.seriesType))}` : '<span class="muted">Whole protocol</span>') : esc(x.ptype || typeName(x.seriesType));
   const target = x.kind === 'Needs a decision'
     ? `<span class="dec">Needs a decision</span><br>${x.options.map(o => `${esc(o.value === '' ? 'Not set' : prettify(x.param, o.value))} <span class="muted">(${esc(o.scanners.join(', '))})</span>`).join('<br>')}`
     : x.target === '' ? '<span class="muted">Not set on most scanners</span>' : esc(prettify(x.param, x.target)) + (x.sdTarget ? ` <span class="muted">(SD ${esc(x.sdTarget)})</span>` : '');
@@ -398,7 +400,7 @@ $('copyTodo').onclick = async () => {
   const ci = todoIdx(); const x = R.preps[ci].exp;
   const AREA_NAME = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
   const lines = [['Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Protocol', 'Series', 'Parameter', 'This scanner', 'Most scanners / options'].join('\t')];
-  for (const it of ['se', 'iq', 'protocol'].flatMap(ar => S.todos[ci].filter(z => z.area === ar))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + it.seriesType : (it.seriesType || ''), it.param, it.mine,
+  for (const it of ['se', 'iq', 'protocol'].flatMap(ar => S.todos[ci].filter(z => z.area === ar))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
     it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(v => String(v ?? '').replace(/[\t\n]/g, ' ')).join('\t'));
   try { await navigator.clipboard.writeText(lines.join('\n')); toast(`Copied ${lines.length - 1} items for ${x.label}. Paste into Excel.`); }
   catch (e) { toast('Copy was blocked by the browser.'); }
@@ -422,7 +424,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'Scouts' : null, opt.includeSandV ? 'S&V' : null, opt.includeBolus ? 'SureStart / S&S' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeWorkflow ? 'Workflow defaults' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeSandV ? 'S&V' : null, opt.includeBolus ? 'SureStart / S&S' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeWorkflow ? 'Workflow defaults' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));
@@ -432,7 +434,7 @@ function checklistHTML(ci) {
       const used = sec.area !== 'protocol' && xs[0].usedBy && xs[0].usedBy.length ? `<div class="used">Used by ${xs[0].usedBy.length}: ${esc(xs[0].usedBy.join(', '))}</div>` : '';
       const rows = xs.map(x => {
         const id = itemId(x);
-        const where = sec.area === 'protocol' ? (x.series ? `Series ${x.series} · ${esc(x.seriesType)}` : 'Whole protocol') : '';
+        const where = sec.area === 'protocol' ? (x.series ? `Series ${x.series} · ${esc(typeName(x.seriesType))}` : 'Whole protocol') : '';
         const target = x.kind === 'Needs a decision'
           ? `<b class="dec">Needs a decision</b>${x.options.map(o => `<div>${val(x.param, o.value)} <span class="mut">(${esc(o.scanners.join(', '))})</span></div>`).join('')}`
           : x.target === '' ? '<span class="mut">Not set on most scanners</span>' : esc(prettify(x.param, x.target)) + (x.sdTarget ? ` <span class="mut">(SD ${esc(x.sdTarget)})</span>` : '');
@@ -522,7 +524,7 @@ $('dlCsv').onclick = () => {
   const AN = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
   const lines = [['Done', 'Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Item', 'Series', 'Setting', 'This scanner', 'Most scanners / options'].join(',')];
   for (const sec of todoGroups(S.todos[ci])) for (const { xs } of sec.groups) for (const it of xs)
-    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + it.seriesType : (it.seriesType || ''), it.param, it.mine,
+    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
       it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(q).join(','));
   offer(fileStem(ci) + '.csv', '﻿' + lines.join('\r\n'));
 };
@@ -597,7 +599,7 @@ function blockHtml(r) {
   let nDis = 0, html = '';
   for (let si = 0; si < nS; si++) {
     const ss = cols.map(x => x.c.series[si]);
-    const types = [...new Set(ss.filter(Boolean).map(s => s.type))];
+    const types = [...new Set(ss.filter(Boolean).map(s => typeName(s.type)))];
     const labels = [...new Set((FO && ss[dsel[0]] ? [ss[dsel[0]]] : ss).filter(Boolean).map(s => s.label).filter(Boolean))];
     html += `<tr class="series"><th>Series ${si + 1}</th><th colspan="${ncol}">${esc(types.join(' / '))}${labels.length ? ' <span class="muted" style="font-weight:400">' + esc(labels.join(' / ')) + '</span>' : ''}${ss.some(s => !s) ? ' <span class="flag">≠ not on every scanner</span>' : ''}${types.length > 1 ? ' <span class="flag">≠ series type differs</span>' : ''}</th></tr>`;
     const names = []; const seen = new Set();
@@ -623,15 +625,12 @@ function blockHtml(r) {
       html += fieldRow(f, (x, s) => { const m = s.fields.find(z => z[0] === f); return m ? (m[2] || m[1]) : ''; }, true);
       if (f === 'AEC / mA') html += fieldRow('mA as set', (x, s) => { const p = rawParams(x.exp, x.c, s); return p.mA || p['mA Phase1/Phase2/Phase3'] || ''; }, false);
     }
-    // scouts exactly as scanned, in scan order (for checking the AP / lateral matching)
+    // SPR scan order: one row, tube angles in the order scanned. kV and mA are already in the compared rows above.
     if (ss.some(s => s && s.type === 'Scanogram')) {
-      const scouts = (x, s) => { const ex = x.exp.exams[x.c.ei]; return ((ex && ex.series[s.si]) || {}).scanogram || []; };
-      const n = Math.max(...cols.map((x, j) => (ss[j] && ss[j].type === 'Scanogram' ? scouts(x, ss[j]).length : 0)));
-      html += `<tr class="sub"><th class="fld" scope="row" colspan="${ncol + 1}">Scouts in scan order (as on the console)</th></tr>`;
-      for (let k = 0; k < n; k++) {
-        const g = key => (x, s) => { const r = scouts(x, s)[k]; if (!r) return '\u2014'; return key === 'angle' ? (cv(r['Scano angle']) !== '' ? cv(r['Scano angle']) + '\u00b0' + (' (' + scanoView(r['Scano angle'], isDecub(x.c.name)).replace(' (decub)', ', decubitus').toLowerCase().replace('ap/pa', 'AP/PA').replace(/^ap$/, 'AP').replace(/^pa$/, 'PA') + ')') : '\u2014') : cv(r[key]); };
-        html += fieldRow(`Scout ${k + 1}: tube angle`, g('angle'), false) + fieldRow(`Scout ${k + 1}: kV`, g('kV'), false) + fieldRow(`Scout ${k + 1}: mA`, g('mA'), false);
-      }
+      const view = (ang, x) => scanoView(ang, isDecub(x.c.name)).replace(' (decub)', ', decubitus').toLowerCase().replace('ap/pa', 'AP/PA').replace(/^ap$/, 'AP').replace(/^pa$/, 'PA');
+      const order = (x, s) => { const ex = x.exp.exams[x.c.ei]; const sc = ((ex && ex.series[s.si]) || {}).scanogram || [];
+        return sc.map(q => cv(q['Scano angle']) !== '' ? cv(q['Scano angle']) + '\u00b0 (' + view(q['Scano angle'], x) + ')' : '\u2014').join(' then '); };
+      html += fieldRow('Scan order', order, false);
     }
     if (S.showAll) {
       const other = []; const so = new Set(names.concat(['mA']));

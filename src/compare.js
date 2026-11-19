@@ -363,10 +363,10 @@ function seUsage(prep) {
 const RULE_SETTINGS = {
   preset: [['SD', 'SD'], ['XY-Modulation', 'XY-Modulation'], ['Min mA', 'Min mA'], ['Max mA', 'Max mA'], ['Slice Thickness (mm)', 'Slice thickness (mm)'], ['SUREIQ', 'SureIQ target']],
   series: [['kV', 'kV'], ['mA', 'mA / SureExposure preset'], ['Collimation', 'Collimation'], ['Pitch', 'Pitch'], ['Rotation time (s)', 'Rotation time (s)']],
-  scout: [['mA', 'mA (every scout)'], ['kV', 'kV (every scout)']] };
-const RULE_ON = { preset: 'SureExposure presets', series: 'Protocol series', scout: 'Protocol scouts' };
+  scout: [['mA', 'mA (every SPR)'], ['kV', 'kV (every SPR)']] };
+const RULE_ON = { preset: 'SureExposure presets', series: 'Protocol series', scout: 'Protocol SPRs' };
 const ruleValid = r => r && RULE_SETTINGS[r.on] && RULE_SETTINGS[r.on].some(([k]) => k === r.setting) && (r.allow || String(r.value || '').trim() !== '');
-const ruleSetName = r => (RULE_SETTINGS[r.on].find(([k]) => k === r.setting) || [, r.setting])[1].replace(/ \(every scout\)$/, '');
+const ruleSetName = r => (RULE_SETTINGS[r.on].find(([k]) => k === r.setting) || [, r.setting])[1].replace(/ \(every (scout|SPR)\)$/, '');
 const ruleTerms = r => String(r.match || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
 function ruleMatches(r, name, ptype, label, region) {
   if (r.scanner && String(r.scanner).toLowerCase() !== String(label || '').toLowerCase()) return false;
@@ -386,7 +386,7 @@ function ruleCheck(r, exp, proto) {
   const ex = exp.exams[proto.ei]; const out = []; if (!ex) return out;
   ex.series.forEach((s, si) => {
     const type = s.type.replace(/^GG_/, '');
-    if (r.on === 'scout') { if (type === 'Scanogram') s.scanogram.forEach(q => { const v = cv(q[r.setting]); out.push({ si, angle: cv(q['Scano angle']), where: 'Scout at ' + cv(q['Scano angle']) + '°', mine: v, ok: r.allow || ruleEq(v, r.value) }); }); }
+    if (r.on === 'scout') { if (type === 'Scanogram') s.scanogram.forEach(q => { const v = cv(q[r.setting]); out.push({ si, angle: cv(q['Scano angle']), where: 'SPR at ' + cv(q['Scano angle']) + '°', mine: v, ok: r.allow || ruleEq(v, r.value) }); }); }
     else if (r.on === 'series' && !NON_DIAG.has(type)) { const v = seriesRaw(s.params, r.setting); if (v === '' && r.setting !== 'kV' && r.setting !== 'mA') return; out.push({ si, type, where: type, mine: v, ok: r.allow || ruleEq(v, r.value) }); }
   });
   return out;
@@ -415,7 +415,7 @@ function applyRules(items, ci, R, rules, on) {
         if (!r.allow) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'important', kind: ruleKind(r), rule: true, series: (p.series.findIndex(q => q.si === z.si) + 1) || z.si + 1, seriesType: z.type, param: ruleSetName(r), mine: z.mine || '(blank)', target: String(r.value).trim() }));
       } else {
         for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.seriesType === 'Scanogram' && new RegExp('(^|\\s)' + r.setting + '$').test(x.param || '')) items.splice(i, 1); }
-        if (!r.allow) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'tidy', kind: ruleKind(r), series: '', seriesType: 'Scanogram', param: 'Scout at ' + z.angle + '°: ' + r.setting, mine: z.mine || '(blank)', target: String(r.value).trim() + ' (rule)' }));
+        if (!r.allow) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'tidy', kind: ruleKind(r), series: '', seriesType: 'Scanogram', param: 'SPR at ' + z.angle + '°: ' + r.setting, mine: z.mine || '(blank)', target: String(r.value).trim() + ' (rule)' }));
       }
     }
   }
@@ -606,7 +606,7 @@ function todoFor(ci, R, rules) {
         const angTxt = (pi, cell) => { const ex = R.preps[pi].exp.exams[cell.ei]; const sc = ex && ex.series.find(z => z.type === 'Scanogram'); return sc ? sc.scanogram.map(q => `${cv(q['Scano angle'])}\u00b0 (${cv(q.mA)} mA)`).join(' then ') : ''; };
         if (majOrd && majOrd !== myOrd) {
           const tgt = majorityValue(r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).filter(Boolean)) || r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).find(Boolean);
-          orderItems.push({ ptype: r.ptype, name: r.name, occ: r.occ, rowKey: r.rowKey, tier: 'tidy', kind: 'Scout order differs (kV and mA already match scout-for-scout)', series: '', seriesType: 'Scanogram', param: 'Scout tube angles, in scan order', mine: angTxt(ci, c), target: tgt });
+          orderItems.push({ ptype: r.ptype, name: r.name, occ: r.occ, rowKey: r.rowKey, tier: 'tidy', kind: 'SPR order differs (kV and mA already match SPR-for-SPR)', series: '', seriesType: 'Scanogram', param: 'SPR tube angles, in scan order', mine: angTxt(ci, c), target: tgt });
         }
       }
     }
@@ -631,30 +631,30 @@ function todoFor(ci, R, rules) {
       const first = its[0];
       const now = sc.map(r => ({ ang: cv(r['Scano angle']), kV: cv(r.kV), mA: cv(r.mA) }));
       const fmt = arr => arr.map(z => `${z.ang}° ${z.kV ? z.kV + ' kV ' : ''}${z.mA} mA`).join(', then ');
-      const order = its.find(x => /Scout order differs/.test(x.kind));
+      const order = its.find(x => /SPR order differs/.test(x.kind));
       let task;
       if (order) {
         const m = (order.target || '').match(/(\d+)° \((\d+(?:\.\d+)?) mA\) then (\d+)° \((\d+(?:\.\d+)?) mA\)/);
         const ang = m ? [m[1], m[3]] : now.map(z => z.ang).reverse();
-        task = { kind: 'Swap scout order (kV and mA already match scout-for-scout)', param: `Swap the scout order: scan ${ang[0]}° first, then ${ang[1]}° (mA stays ${now.map(z => z.mA).join(' then ')})`,
+        task = { kind: 'Swap SPR order (kV and mA already match SPR-for-SPR)', param: `Swap the SPR order: scan ${ang[0]}° first, then ${ang[1]}° (mA stays ${now.map(z => z.mA).join(' then ')})`,
           mine: 'Now: ' + fmt(now), target: 'Change to: ' + (m ? `${m[1]}° ${m[2]} mA, then ${m[3]}° ${m[4]} mA` : '') };
       } else {
         const want = now.map(z => ({ ...z }));
         const isDec = isDecub(c.name);
         for (const x of its) {
-          const ma = (x.param || '').match(/^Scout at (-?\d+(?:\.\d+)?)°: (kV|mA)$/);
+          const ma = (x.param || '').match(/^SPR at (-?\d+(?:\.\d+)?)°: (kV|mA)$/);
           if (ma) { want.forEach(w => { if (w.ang === ma[1]) w[ma[2]] = String(x.target).replace(/ \(rule\)$/, ''); }); continue; }
           const vm = (x.param || '').match(/^(.*) (kV|mA)$/);
           if (vm && x.kind !== 'Needs a decision' && x.target) want.forEach(w => { if (scanoView(w.ang, isDec) === vm[1]) w[vm[2]] = x.target; });
         }
         const changes = want.map((w, k) => { const n = now[k]; const parts = [];
           if (w.kV !== n.kV) parts.push(`kV ${n.kV} → ${w.kV}`); if (w.mA !== n.mA) parts.push(`mA ${n.mA} → ${w.mA}`);
-          return parts.length ? `Scout ${k + 1} (${n.ang}°): ${parts.join(', ')}` : null; }).filter(Boolean);
+          return parts.length ? `SPR ${k + 1} (${n.ang}°): ${parts.join(', ')}` : null; }).filter(Boolean);
         if (!changes.length) { const dec = its.find(x => x.kind === 'Needs a decision'); if (!dec) { idxs.forEach(i => drop.add(i)); continue; }
-          task = { kind: 'Needs a decision', param: 'Scout settings: scanners are split', mine: 'Now: ' + fmt(now), target: '', options: dec.options };
+          task = { kind: 'Needs a decision', param: 'SPR settings: scanners are split', mine: 'Now: ' + fmt(now), target: '', options: dec.options };
         } else {
           const rule = its.find(x => /\(rule\)$/.test(x.target || ''));
-          task = { kind: rule ? rule.kind : 'Scout settings differ from most scanners', rule: !!rule, param: changes.join('; '), mine: 'Now: ' + fmt(now), target: 'Change to: ' + fmt(want) };
+          task = { kind: rule ? rule.kind : 'SPR settings differ from most scanners', rule: !!rule, param: changes.join('; '), mine: 'Now: ' + fmt(now), target: 'Change to: ' + fmt(want) };
         }
       }
       idxs.forEach(i => drop.add(i));
