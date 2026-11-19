@@ -7,11 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "node --check src/parser.js && node --check src/parser.worker.js && node --check src/compare.js && node --check src/app.js && vite build",
-    "deploy": "npm run check && cf deploy ./dist"
+    "check": "node --check src/parser.js && node --check src/parser.worker.js && node --check src/compare.js && node --check src/app.js && vite build"
   },
   "devDependencies": {
-    "cf": "^1.0.0-rc.1",
     "vite": "^8.3.8"
   },
   "type": "module",

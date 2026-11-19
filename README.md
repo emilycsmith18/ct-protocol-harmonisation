@@ -2,27 +2,19 @@
 
 CT Protocol Compare is a browser-based tool for comparing Canon Aquilion CT protocol exports across scanners and producing a prioritised harmonisation review list.
 
-**Bleeding-edge hosted app:** https://ct.digitalhm.uk/
+**Hosted working copy:** https://ct.digitalhm.uk/
 
 Protocol exports are processed locally in the browser. They are not uploaded to the hosting server.
 
 ## Run it
 
-### Hosted
-
-Use https://ct.digitalhm.uk/. The hosted copy follows `main`.
-
 ### Docker
-
-From a checkout of the repository:
 
 ```bash
 docker compose up -d --build
 ```
 
 Then open http://localhost:8080/.
-
-A pre-built `ghcr.io/emilycsmith18/ct-protocol-compare:latest` image is also published from `main` once the container package is public.
 
 ### Plain web server
 
@@ -31,7 +23,7 @@ npm ci
 npm run build
 ```
 
-Serve the contents of `dist/` with any ordinary static web server such as Nginx, Caddy, Apache, IIS or an intranet web server.
+Serve the contents of `dist/` with any normal static web server.
 
 ### Development
 
@@ -42,44 +34,19 @@ npm ci
 npm run dev
 ```
 
-Vite provides the local development server with live reload. `npm run check` performs syntax checks and a production build.
+`npm run check` performs syntax checks and a production build.
 
 ## Architecture
 
 The application deliberately has **no required backend**. Parsing, comparison, manual rules and review-list generation run in the browser.
 
-```text
-index.html / UI
-       ↓
-comparison engine (src/compare.js)
-       ↓
-parser worker (src/parser.worker.js → src/parser.js)
-       ↓
-local browser storage + locally selected protocol exports
-```
+- `src/app.js` — browser UI/state/orchestration
+- `src/compare.js` — comparison and review-list engine
+- `src/parser.js` — Canon EP Export parser
+- `src/parser.worker.js` — parser Web Worker
+- `src/styles.css` — presentation
 
-The same Vite production build is used by Cloudflare, Docker and conventional self-hosting. Hosting must not change scientific/comparison behaviour.
-
-## Development workflow
-
-The day-to-day workflow is intentionally simple:
-
-```text
-Em asks Claude Code for a change
-        ↓
-Claude edits the repository
-        ↓
-npm run check
-        ↓
-commit + push main
-        ↓
-Cloudflare Builds deploys ct.digitalhm.uk
-and GitHub Actions publishes the latest container
-```
-
-`main` is intentionally the current bleeding-edge version. Git is the rollback mechanism; there is no separate staging site at present.
-
-Tagged versions (`v…`) are occasional reproducible releases. A tag produces a static ZIP, checksum and versioned container image.
+The same production build can be served from Docker or any conventional static web server. Hosting must not change comparison behaviour.
 
 ## Scientific behaviour and validation
 
@@ -90,4 +57,4 @@ Changes to parsing, matching, majority logic or priority rules require more scru
 
 ## Source and reuse
 
-The source repository is intended to be publicly inspectable so users can understand how results are produced and run the application themselves. A formal reuse licence is deliberately not being asserted here until ownership/licensing has been confirmed.
+The source is public so users can inspect how results are produced and run the application themselves. A formal reuse licence will be added once ownership/licensing has been confirmed.
