@@ -641,7 +641,7 @@ function blockHtml(r) {
   const fl = FO ? R.preps[S.focus].exp.label : '';
   const verdict = FO && !r.cells[S.focus] ? `<span class="flag">\u2715 Not on ${esc(fl)}</span>`
     : nDis ? `<span class="flag">≠ ${nDis} setting${nDis > 1 ? 's differ' : ' differs'} ${FO ? 'from most scanners' : 'between scanners'}</span>`
-    : `<span style="color:var(--same);font-weight:500">✓ ${FO ? 'Matches most scanners' : 'Identical on every scanner that has it'}</span>`;
+    : R.preps.length === 1 ? '' : `<span style="color:var(--same);font-weight:500">✓ ${FO ? 'Matches most scanners' : 'Identical on every scanner that has it'}</span>`;
   return `<div class="block"><div class="block-head"><span class="tag">${esc(r.ptype)}</span><h3>${esc(r.name)}</h3>${r.occ > 1 ? `<span class="muted">${ordinal(r.occ)} console entry</span>` : ''}${verdict}</div>
     ${r.variants.length > 1 ? `<div class="note"><span class="flag">⚑</span> Spelt ${r.variants.length} ways: ${r.variants.map(v => '“' + esc(v) + '”').join(', ')}</div>` : ''}
     ${missing.length ? `<div class="note">Not on ${esc(missing.join(', '))}.</div>` : ''}
@@ -1037,12 +1037,57 @@ function diffBrief(R, r, i) {
   });
   return out.length ? out.slice(0, 3).join('; ') + (out.length > 3 ? `; +${out.length - 3} more` : '') : '';
 }
+/* One export loaded: a readable card per protocol instead of a one-column matrix. Uses the same filters and options. */
+function aecBrief(v) {
+  // resolved AEC string: 'SD 10 | XY On | 50-500 mA | 5 | preset' (one per phase, joined by ' // ')
+  return String(v).split(' // ').map(p => { const a = p.replace(/^AEC /, '').split(' | '); return a.length >= 3 ? [a[0], a[2].replace('-', '\u2013')].filter(x => x && !/nan/.test(x)).join(' \u00b7 ') : p; }).join(' / ');
+}
+function maCell(exp, c, s) {
+  const raw = rawParams(exp, c, s), f = s.fields.find(z => z[0] === 'AEC / mA'); const v = f ? (f[2] || f[1]) : '';
+  const set = raw.mA || raw['mA Phase1/Phase2/Phase3'] || raw['mA Phase1/Phase2'] || '';
+  if (/^fixed /.test(v)) return `<b>${esc(v.replace(/^fixed /, ''))}</b>`;
+  if (/^AEC /.test(v) || / \/\/ AEC /.test(v)) return `<b>${esc(set || 'SureExposure')}</b><span class="sub" title="${esc(prettify('AEC / mA', v))}">${esc(aecBrief(v))}</span>`;
+  return esc(String(v).replace(/^raw:/, '') || set || '\u2014');
+}
+function renderSingle(R, rows, bodySort, PTR) {
+  const exp = R.preps[0].exp;
+  if (bodySort) rows.sort((a, b) => (PTR[a.ptype] ?? 9) - (PTR[b.ptype] ?? 9) || regionRank(a.region) - regionRank(b.region) || String(a.region).localeCompare(String(b.region), 'en-GB') || a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' }) || a.occ - b.occ);
+  else rows.sort((a, b) => a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' }) || a.occ - b.occ);
+  $('countLine').textContent = `Showing ${int(rows.length)} of ${int(R.rows.length)} protocols. Click a protocol for every parameter.`;
+  const g = (s, k) => { const f = s.fields.find(z => z[0] === k); return f ? (f[2] || f[1]) : ''; };
+  const card = r => {
+    const c = r.cells[0]; if (!c) return '';
+    const trs = c.series.map((s, k) => {
+      const ty = typeName(s.type);
+      if (s.type === 'Scanogram') {
+        const sc = ((exp.exams[c.ei] || {}).series || [])[s.si]; const list = (sc && sc.scanogram) || [];
+        return `<tr><td class="num">${k + 1}</td><td>${esc(ty)}</td><td colspan="5">${list.map(q => `${esc(cv(q['Scano angle']))}\u00b0 (${esc(scanoView(q['Scano angle'], isDecub(c.name)).replace(' (decub)', ', decub'))}): ${esc(cv(q.kV))} kV, ${esc(cv(q.mA))} mA`).join(' <span class="muted">then</span> ')}</td><td></td></tr>`;
+      }
+      if (s.type === 'ContrastPreset') return `<tr><td class="num">${k + 1}</td><td>Injector</td><td colspan="5">${esc(g(s, 'Name') || '\u2014')}${g(s, 'Flow Rate (mL/s)') ? ` <span class="muted">${esc(g(s, 'Flow Rate (mL/s)'))} mL/s, ${esc(g(s, 'Volume (mL)'))} mL</span>` : ''}</td><td></td></tr>`;
+      const n = g(s, 'Recons (n)');
+      return `<tr><td class="num">${k + 1}</td><td>${esc(ty)}${s.label ? `<span class="sub">${esc(s.label)}</span>` : ''}</td><td class="num">${esc(g(s, 'kV') || '\u2014')}</td><td>${maCell(exp, c, s)}</td><td>${esc(g(s, 'Collimation') || '\u2014')}</td><td class="num">${esc(g(s, 'Pitch') || '\u2014')}</td><td class="num">${esc(g(s, 'Rotation time (s)') || '\u2014')}</td><td class="num">${esc(n)}</td></tr>`;
+    }).join('');
+    const hasRecon = c.series.some(s => g(s, 'Recons (n)') !== '');
+    return `<article class="pcard" data-k="${esc(r.rowKey)}" tabindex="0" role="button" aria-label="Open ${esc(c.name)}">
+      <header><h3>${esc(c.name)}</h3><span class="tag">${esc(r.ptype)}</span>${r.occ > 1 ? `<span class="muted">${ordinal(r.occ)} console entry</span>` : ''}</header>
+      <table class="ptab"><colgroup><col class="c-n"><col class="c-s"><col class="c-kv"><col class="c-ma"><col class="c-col"><col class="c-p"><col class="c-r"><col class="c-rc"></colgroup><thead><tr><th class="num">#</th><th>Series</th><th class="num">kV</th><th>mA / SureExposure</th><th>Collimation</th><th class="num">Pitch</th><th class="num">Rotation (s)</th><th class="num">${hasRecon ? 'Recons' : ''}</th></tr></thead><tbody>${trs}</tbody></table></article>`;
+  };
+  let html = '', last = null, open = false;
+  for (const r of rows) {
+    const grp = bodySort ? (r.region || r.ptype) : '';
+    if (grp !== last) { if (open) html += '</div></section>'; html += `<section class="pgroup">${grp ? `<h3 class="pgh">${esc(grp)}</h3>` : ''}<div class="pcards">`; open = true; last = grp; }
+    html += card(r);
+  }
+  if (open) html += '</div></section>';
+  $('matrix').innerHTML = rows.length ? html : `<div class="empty"><strong>No protocols match these filters</strong><span>Clear the search or change the patient type or region.</span></div>`;
+}
 function renderMatrix() {
   { const rl = refLabel(); $('legendBasis').outerHTML = '<span id="legendBasis" style="display:contents">' + (rl
       ? `<span><i class="sw st-ref">\u25c6</i>Reference (${esc(rl)})</span><span><i class="sw st-same">\u2713</i>Matches reference</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-missing">\u2715</i>Missing (reference has it)</span><span><i class="sw st-extra">+</i>Not on reference</span><span><i class="sw st-na">\u00b7</i>Not here or on reference (nothing to do)</span>`
       : `<span><i class="sw st-same">\u2713</i>Matches majority</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-split">?</i>No majority (needs a decision)</span><span><i class="sw st-missing">\u2715</i>Missing (most scanners have it)</span><span><i class="sw st-extra">+</i>On fewer than half</span><span><i class="sw st-na">\u00b7</i>Not here, uncommon (nothing to do)</span>`) + '</span>'; }
   const R = S.result;
   const has = R && R.preps.length;
+  if (!has) $('h-matrix').textContent = 'Protocol matrix';
   $('matrixControls').hidden = !has;
   if (!has) {
     $('countLine').textContent = '';
@@ -1051,15 +1096,20 @@ function renderMatrix() {
       <ol><li>On each scanner, run EP Export and copy the export folder off.</li><li>Drop the folders above, or one parent folder holding them all.</li><li>Check the scanner names; edit them below if required.</li></ol></div>`;
     return;
   }
+  const single = R.preps.length === 1;
+  $('h-matrix').textContent = single ? 'Protocols on ' + R.preps[0].exp.label : 'Protocol matrix';
+  ['fDiff', 'fSplit', 'fVol'].forEach(id => { $(id).closest('label').hidden = single || (id === 'fSplit' && focusOn()); });
+  $('matrixControls').querySelector('.legend').hidden = single;
   const pts = [...new Set(R.rows.map(r => r.ptype))];
   $('fPtype').innerHTML = `<option value="">All</option>` + pts.map(p => `<option ${S.settings.ptype === p ? 'selected' : ''}>${esc(p)}</option>`).join('');
   const PTR = { Adult: 0, Child: 1, Trauma: 2 }, ptOf = g => (String(g).match(/^(Adult|Child|Trauma)/) || [, ''])[1];
   const regs = [...new Set(R.rows.flatMap(r => r.regions))].filter(Boolean).sort((a, b) => (PTR[ptOf(a)] ?? 9) - (PTR[ptOf(b)] ?? 9) || regionRank(a) - regionRank(b) || a.localeCompare(b, 'en-GB'));
   if (S.settings.region && !regs.includes(S.settings.region)) S.settings.region = '';
   $('fRegion').innerHTML = `<option value="">All</option>` + regs.map(p => `<option ${S.settings.region === p ? 'selected' : ''}>${esc(p)}</option>`).join('');
-  $('fSearch').value = S.settings.q; $('fDiff').checked = S.settings.onlyDiff; $('fVol').checked = !!S.settings.hideVol; $('fSplit').checked = S.settings.splitVariants !== false; $('fSplit').closest('label').hidden = focusOn();
+  $('fSearch').value = S.settings.q; $('fDiff').checked = S.settings.onlyDiff; $('fVol').checked = !!S.settings.hideVol; $('fSplit').checked = S.settings.splitVariants !== false;
   const bodySort = (S.settings.mSort || 'body') === 'body'; $('fSort').value = bodySort ? 'body' : 'az';
   const rows = filteredRows().slice();
+  if (single) { $('fVol').closest('label').hidden = true; return renderSingle(R, rows, bodySort, PTR); }
   if (bodySort) rows.sort((a, b) => (PTR[a.ptype] ?? 9) - (PTR[b.ptype] ?? 9) || regionRank(a.region) - regionRank(b.region) || String(a.region).localeCompare(String(b.region), 'en-GB') || a.name.localeCompare(b.name, 'en-GB', { sensitivity: 'base' }) || a.occ - b.occ);
   let lastGrp = null;
   const grpRow = r => { if (!bodySort) return ''; const g = r.ptype + '|' + r.region; if (g === lastGrp) return ''; lastGrp = g;
@@ -1112,8 +1162,8 @@ $('fSort').onchange = e => { S.settings.mSort = e.target.value; saveSettings(); 
 $('fSplit').onchange = e => { S.settings.splitVariants = e.target.checked; saveSettings(); renderMatrix(); };
 $('fVol').onchange = e => { S.settings.hideVol = e.target.checked; saveSettings(); renderMatrix(); };
 const goPick = k => { addPick(k); unfold('cmpPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-$('matrix').addEventListener('click', e => { const tr = e.target.closest('tr[data-k]'); if (tr) goPick(tr.dataset.k); });
-$('matrix').addEventListener('keydown', e => { if (e.key === 'Enter') { const tr = e.target.closest('tr[data-k]'); if (tr) goPick(tr.dataset.k); } });
+$('matrix').addEventListener('click', e => { const tr = e.target.closest('[data-k]'); if (tr) goPick(tr.dataset.k); });
+$('matrix').addEventListener('keydown', e => { if (e.key === 'Enter' || (e.key === ' ' && e.target.matches('.pcard'))) { const tr = e.target.closest('[data-k]'); if (tr) { e.preventDefault(); goPick(tr.dataset.k); } } });
 
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(() => { t.hidden = true; }, 3200); }
 
