@@ -22,7 +22,7 @@ const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (m
   'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
-const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], semar: ['SEMAR'], artefact: ['BHC', 'OSR'], slices: ['Slice interval (mm)', 'Interp'],
+const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], semar: ['SEMAR'], artefact: ['BHC', 'OSR'], slices: ['Slice interval (mm)'],
   special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'] };
 const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); return g.length ? s : null; };
 const SCANO_CORE = ['kV', 'mA'];
@@ -265,7 +265,7 @@ function compareAll(exps, o, ref) {
     };
   });
   return { preps, rows, summary, pairwise: { n: pairN, same: pairSame, pct: pairN ? 100 * pairSame / pairN : null, structPct: pairN ? 100 * pairStruct / pairN : null },
-    aecPairwise: { n: aecN, same: aecSame, pct: aecN ? 100 * aecSame / aecN : null }, refIdx };
+    aecPairwise: { n: aecN, same: aecSame, pct: aecN ? 100 * aecSame / aecN : null }, refIdx, opts: o };
 }
 
 
@@ -333,6 +333,7 @@ function onlyReconDiff(c, present) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
+const RECON_LISTED = RECON_SIG.concat('Slice interval (mm)'); // interval is only present when the slice toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();
@@ -486,6 +487,19 @@ function todoFor(ci, R, rules) {
       const eqKey = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
       const shown = (r, k) => { const z = r.fields.find(q => q[0] === k); return z ? (z[2] || z[1]) : ''; };
       const summ = r => { const m = fm(r); return [m.get('Recon type'), m.get('Slice Thickness (mm)') && m.get('Slice Thickness (mm)') + ' mm', m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
+      if (((R.opts || {}).reconGroups || []).includes('slices')) {
+        // Recon sets (type + slice thickness) that at least half the scanners with this series have, but this one doesn't.
+        const all = [c, ...peers.map(([x]) => x)];
+        const have = new Map();
+        all.forEach(x => new Set(x.series[si].recons.map(eqKey)).forEach(k => have.set(k, (have.get(k) || 0) + 1)));
+        const mineKeys = new Set(s.recons.map(eqKey));
+        for (const [k, n] of have) {
+          if (mineKeys.has(k) || n * 2 < all.length) continue;
+          const [rt, th] = k.split('|');
+          const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => (m.get('Slice Thickness (mm)') || '?') + ' mm');
+          items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, th && th + ' mm'].filter(Boolean).join(' \u00b7 ')}`, mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: `${th} mm ${rt}`.trim() }); found++;
+        }
+      }
       const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_SIG.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
       for (const mr of s.recons) {
         const ek = eqKey(mr);
@@ -497,7 +511,7 @@ function todoFor(ci, R, rules) {
         });
         if (!others.length) continue;
         const mm = fm(mr);
-        for (const k of RECON_SIG) {
+        for (const k of RECON_LISTED) {
           const mine = mm.get(k) || '';
           const vals = [mine, ...others.map(([r]) => fm(r).get(k) || '')];
           if (vals.every(v => v === mine)) continue;
