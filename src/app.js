@@ -165,8 +165,9 @@ function defaultPhase() {
   const latest = ready().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   return latest ? (latest.phase || '') : '*';
 }
-const RG = [['Kernel', 'kernel'], ['Semar', 'semar'], ['Artefact', 'artefact'], ['Slices', 'slices'], ['Special', 'special']];
-if (S.settings.reconArtefact && S.settings.reconSemar === undefined) { S.settings.reconSemar = true; saveSettings(); }
+const RG = [['Kernel', 'kernel'], ['Artefact', 'artefact'], ['Slices', 'slices']];
+// SEMAR used to have its own toggle; it is now part of Artefact reduction. The cardiac / dynamic toggle was removed.
+if (S.settings.reconSemar) S.settings.reconArtefact = true; delete S.settings.reconSemar; delete S.settings.reconSpecial;
 if (S.settings.includeRecon) { RG.forEach(([id]) => { S.settings['recon' + id] = true; }); delete S.settings.includeRecon; saveSettings(); }
 /* One scanner picked out by the Compare tag: it is checked against the latest export of every other loaded scanner. */
 function focusPool() {
@@ -301,7 +302,7 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconSemar', 'reconSemar'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconSpecial', 'reconSpecial'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optSureIQ', 'includeSureIQ']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optSureIQ', 'includeSureIQ']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
 

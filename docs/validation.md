@@ -13,6 +13,8 @@ The comparison engine reproduced the established benchmark figures:
 | PRE | 43.9% (1,558 pairs) | 36.3% (738 pairs) |
 | POST | 86.6% (3,688 pairs) | 87.3% (1,064 pairs) |
 
+These figures use the default options (no recon or monitoring-scan comparison), which later changes to what the recon and monitoring toggles count have not altered.
+
 The tool has also been exercised in-browser across the nine-scanner POST set, including comparison views, review lists, manual rules, spelling handling, reference mode and one-scanner view.
 
 ## What this does not prove
