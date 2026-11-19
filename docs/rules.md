@@ -17,7 +17,8 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
-- Optional toggles add SPRs (scan projection radiographs), S&V, SureStart/S&S, injector details, reconstruction details and workflow defaults.
+- Optional toggles add SPRs (scan projection radiographs), S&V, SureStart/S&S, injector details (including the injector protocol linked to each series), scan timing/delays, scan direction, CFOV, reconstruction details and image transfer.
+- Scan range and start/end positions, D-FOV, voice prompts, breath-hold time and total scan time are never compared: they are set per patient or do not change the scan.
 
 ## Matching
 
@@ -52,8 +53,8 @@ SureExposure and SureIQ presets are compared separately as well as being resolve
 ## Harmonisation review priorities
 
 - **Urgent:** only an SD/noise-target difference greater than 20% from the target.
-- **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type and preset setting differences.
-- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction differences, SPR tasks, workflow differences and different preset names with equivalent settings.
+- **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type, preset setting differences and, when switched on, scan timing/delays, scan direction, CFOV and the linked injector protocol.
+- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction differences, SPR tasks, image transfer differences and different preset names with equivalent settings.
 
 Exactly 20% is currently not treated as Urgent.
 
