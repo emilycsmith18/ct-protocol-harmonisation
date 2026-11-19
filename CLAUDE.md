@@ -17,6 +17,8 @@ Unless Em explicitly asks for something different:
 
 Do not make Em perform Git or deployment steps manually. On the home Mac mini, a local background watcher outside the repository monitors GitHub `main` and updates the CasaOS-hosted copy at https://ct.digitalhm.uk/. If that automation fails, investigate and report it rather than asking Em to deploy manually.
 
+If GitHub access appears to be broken, verify it before asking Em to authenticate: run `gh auth status -h github.com` and test the repository remote (for example `git ls-remote origin refs/heads/main`). Do not infer an expired login from a single failed command.
+
 ## Current architecture — not a constraint
 
 The current implementation is:
