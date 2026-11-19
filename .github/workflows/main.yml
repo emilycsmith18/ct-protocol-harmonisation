@@ -1,0 +1,34 @@
+name: Check and publish latest container
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and publish latest container
+        run: |
+          IMAGE=ghcr.io/emilycsmith18/ct-protocol-compare:latest
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/emilycsmith18/ct-protocol-harmonisation \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            -t "$IMAGE" .
+          docker push "$IMAGE"

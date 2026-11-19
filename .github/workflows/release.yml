@@ -1,0 +1,40 @@
+name: Publish versioned release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+      - name: Package static build
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          (cd dist && zip -r "../ct-protocol-compare-${TAG}.zip" .)
+          shasum -a 256 "ct-protocol-compare-${TAG}.zip" > SHA256SUMS
+
+      - name: Publish versioned container
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          IMAGE="ghcr.io/emilycsmith18/ct-protocol-compare:${GITHUB_REF_NAME}"
+          docker build --label org.opencontainers.image.source=https://github.com/emilycsmith18/ct-protocol-harmonisation -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "$GITHUB_REF_NAME" "ct-protocol-compare-${GITHUB_REF_NAME}.zip" SHA256SUMS --generate-notes
