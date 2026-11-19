@@ -38,7 +38,9 @@ The default basis is **majority of scanners**.
 - A setting has a majority only when there is a strict mode; ties are shown as **Needs a decision**.
 - Reference-scanner mode is also available when a deliberate master is required.
 - The headline agreement figure is pairwise scanner-to-scanner identical acquisition and is independent of the selected comparison basis.
-- The agreement figures and protocol matrix only count settings that can appear on a review list under the current options. Monitoring scans count kV and mA only (not their recons). The number of recons is not counted. Recons count only where they would be paired: with the slice thickness / interval toggle off, recon sets every scanner with that series has; with it on, recon sets on at least half of them, and a missing one counts as a difference.
+- The agreement figures and protocol matrix are worked out by the same comparison that builds the review lists, so they only count what a review list would show under the current options (manual rules are not applied; protocol names, missing and uncommon protocols are counted separately).
+  - Matrix: a protocol shows as differing on a scanner when that scanner's review list would have an item on it (or the difference is listed under its SureExposure preset), and as needing a decision when its only items are ties.
+  - Agreement: two scanners count as identical on a protocol only when comparing them directly, both ways, turns up nothing to list. With the slice thickness / interval toggle on, a recon set one of the two has and the other lacks therefore counts as a difference.
 
 ## Core acquisition fields
 
