@@ -17,6 +17,8 @@ Unless Em explicitly asks for something different:
 
 
 
+If GitHub access appears to be broken, verify it before asking Em to authenticate: run `gh auth status -h github.com` and test the repository remote (for example `git ls-remote origin refs/heads/main`). Do not infer an expired login from a single failed command.
+
 ## Current architecture — not a constraint
 
 The current implementation is:
