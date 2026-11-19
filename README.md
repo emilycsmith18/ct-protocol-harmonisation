@@ -79,7 +79,7 @@ Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems 
 
 ## Run it yourself
 
-The same application can be run from Docker or any normal static web server. There is no separate server-side edition.
+The same application can be run locally or on your own server. There is no separate server-side edition.
 
 ### Docker Compose
 
@@ -97,26 +97,19 @@ By default it listens on **port 8742**:
 http://localhost:8742/
 ```
 
-Use a different port without editing any files:
+To use a different port:
 
 ```bash
 CT_PORT=9123 docker compose up -d --build
 ```
 
-You can also choose which local interface to bind to:
-
-```bash
-CT_BIND=127.0.0.1 CT_PORT=9123 docker compose up -d --build
-```
-
-For a persistent choice, create a `.env` file alongside `compose.yaml`:
+Or put the port in a `.env` file next to `compose.yaml`:
 
 ```dotenv
 CT_PORT=9123
-CT_BIND=0.0.0.0
 ```
 
-Then simply run:
+Then run:
 
 ```bash
 docker compose up -d --build
@@ -130,16 +123,14 @@ docker compose down
 
 ### Static web server
 
-If you already have Nginx, Caddy, Apache, IIS or another static web server:
+If you already have a web server:
 
 ```bash
 npm ci
 npm run build
 ```
 
-The complete production site is written to `dist/`. Serve that directory as the web root.
-
-No Node.js process is required after the build has completed.
+Serve the contents of `dist/` as the web root. No Node.js process is required once the build has completed.
 
 ## Development
 
@@ -179,20 +170,6 @@ The Docker image is a multi-stage build: Node/Vite creates the application and a
 
 Nothing in the application depends on the hosted copy at `ct.digitalhm.uk`. A self-hosted instance, a locally built static copy and the hosted copy all run the same browser code and should produce the same result for the same input, options and application version.
 
-## Contributing and scientific changes
+## Questions or feedback
 
-UI changes and scientific/comparison changes are treated differently.
-
-Changes to parsing, matching, majority logic, comparison fields or review-list priority rules should be made deliberately and checked against representative real exports. Local clinical preferences should normally be expressed through Manual rules rather than encoded as universal behaviour.
-
-See:
-
-- [`docs/rules.md`](docs/rules.md) — comparison behaviour and guardrails;
-- [`docs/validation.md`](docs/validation.md) — validation evidence and limitations;
-- [`CLAUDE.md`](CLAUDE.md) — development instructions used by Claude Code in the project.
-
-## Source and licensing
-
-The source is public so users can inspect how results are produced and run the application themselves.
-
-A formal reuse licence has not yet been added while ownership/licensing is being confirmed. Until that is resolved, public source availability should not be interpreted as granting broader reuse rights.
+If you want to discuss the tool, its behaviour or a potential change, speak to Em or raise an issue in the repository.
