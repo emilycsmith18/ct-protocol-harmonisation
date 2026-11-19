@@ -79,7 +79,7 @@ Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems 
 
 ## Run it yourself
 
-The same application can be run locally or on your own server. There is no separate server-side edition.
+The same application can be run on your own computer, or hosted on a server for access locally, across a LAN/intranet, or wherever you choose to serve it. There is no separate server-side edition.
 
 ### Docker Compose
 
