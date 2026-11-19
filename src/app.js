@@ -45,8 +45,10 @@ const DB = {
 /* ---------- state ---------- */
 // Series types as shown to users: vendor-neutral name for the scout image.
 const typeName = t => (t === 'Scanogram' ? 'SPR' : t);
-const DEFAULTS = { includeSandV: false, includeBolus: false, phase: null, picks: [], todo: null, excludeTrauma: true, excludeNonClinical: true, includeScouts: false, ptype: '', region: '', q: '', onlyDiff: false };
+const DEFAULTS = { includeBolus: false, phase: null, picks: [], todo: null, excludeTrauma: true, excludeNonClinical: true, includeScouts: false, ptype: '', region: '', q: '', onlyDiff: false };
 const S = { exports: [], settings: { ...DEFAULTS, ...loadSettings() }, result: null, todos: [], showAll: false };
+// S&V used to have its own toggle; it now shares the monitoring toggle (includeBolus).
+if (S.settings.includeSandV) S.settings.includeBolus = true; delete S.settings.includeSandV;
 
 /* ---------- worker pool ---------- */
 const POOL = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
@@ -180,7 +182,7 @@ const focusOn = () => !!(S.result && S.focus >= 0);
 function compute() {
   const fp = focusPool();
   let act = fp ? fp.pool : activeExports();
-  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeSandV, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV };
+  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV };
   S.opts = o;
   let ref = basisRef(act);
   if (fp && ref && ref.id === fp.focus.id) ref = null;
@@ -260,7 +262,7 @@ function renderSettings() {
   $('phaseSel').innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}" ${effPhase() === v ? 'selected' : ''}>${esc(t)} (${v === '*' ? ready().filter(x => x.include).length : ready().filter(x => x.include && (x.phase || '') === v).length})</option>`).join('');
   { const fp = focusPool(), act = fp ? fp.pool.filter(x => x.id !== fp.focus.id) : activeExports(), ref = basisRef(act); $('basisSel').innerHTML = `<option value="majority">Majority of scanners</option>` + act.map(x => `<option value="${esc(x.id)}" ${ref && ref.id === x.id ? 'selected' : ''}>${esc(x.label)} (reference)</option>`).join(''); if (!ref) $('basisSel').value = 'majority'; }
   $('optChild').checked = !S.settings.excludeChild; $('optTrauma').checked = !S.settings.excludeTrauma; $('optSubtraction').checked = !S.settings.excludeSubtraction; $('optNonClin').checked = !S.settings.excludeNonClinical;
-  $('optScouts').checked = !!S.settings.includeScouts; $('optSandV').checked = !!S.settings.includeSandV; $('optBolus').checked = !!S.settings.includeBolus; $('optContrast').checked = !!S.settings.includeContrast;
+  $('optScouts').checked = !!S.settings.includeScouts; $('optBolus').checked = !!S.settings.includeBolus; $('optContrast').checked = !!S.settings.includeContrast;
   optCounts();
   RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optTiming').checked = !!S.settings.includeTiming; $('optDirection').checked = !!S.settings.includeDirection; $('optCFOV').checked = !!S.settings.includeCFOV; $('optSureIQ').checked = !!S.settings.includeSureIQ;
 }
@@ -299,7 +301,7 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optSandV', 'includeSandV'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconSemar', 'reconSemar'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconSpecial', 'reconSpecial'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optSureIQ', 'includeSureIQ']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconSemar', 'reconSemar'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconSpecial', 'reconSpecial'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optSureIQ', 'includeSureIQ']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
 
@@ -424,7 +426,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeSandV ? 'S&V' : null, opt.includeBolus ? 'SureStart / S&S' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));

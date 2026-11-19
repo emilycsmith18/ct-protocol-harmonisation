@@ -48,8 +48,7 @@
     </div>
     <div class="optgroup"><span class="lab">Series</span>
       <label class="tog" title="Scan projection radiograph (SPR) kV and mA, matched by tube angle"><input type="checkbox" id="optScouts"><span>SPRs</span></label>
-      <label class="tog" title="SandV (shuttle and volume) series"><input type="checkbox" id="optSandV"><span>S&amp;V</span></label>
-      <label class="tog" title="SureStart monitoring and S&amp;S series"><input type="checkbox" id="optBolus"><span>SureStart / S&amp;S</span></label>
+      <label class="tog" title="Single-level checking scans: SureStart, S&amp;S and S&amp;V series (bolus tracking, biopsy guidance)"><input type="checkbox" id="optBolus"><span>Monitoring scans</span></label>
       <label class="tog" title="Injector protocol linked to each series, and its preset: flow rate, volume, concentration, duration, ratio"><input type="checkbox" id="optContrast"><span>Injector / contrast</span></label>
     </div>
     <div class="optgroup"><span class="lab">Scan</span>
@@ -76,8 +75,7 @@
           <dt>Subtraction</dt><dd>On by default. Untick to leave out any protocol with &ldquo;Subtraction&rdquo; in its name. The number shows how many protocols this matches.</dd>
           <dt>QA / non-clinical</dt><dd>Protocols whose names contain QA, phantom, calibration, research, service, test or backup.</dd>
           <dt>SPRs</dt><dd>Scan projection radiograph (SPR, also called scout, scanogram or topogram) kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA SPR rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
-          <dt>S&amp;V</dt><dd>SandV series: kV, mA, collimation, pitch and rotation.</dd>
-          <dt>SureStart / S&amp;S</dt><dd>SureStart monitoring and S&amp;S series: kV, mA, collimation, pitch, rotation, plus SureStart mode, interval and trigger thresholds. On the review lists only kV and mA differences are listed for these.</dd>
+          <dt>Monitoring scans</dt><dd>Single-level checking acquisitions such as bolus tracking and biopsy guidance: SureStart, S&amp;S and S&amp;V series. Compares kV, mA, collimation, pitch and rotation, plus SureStart mode, interval and trigger thresholds. On the review lists only kV and mA differences are listed for these.</dd>
           <dt>Injector / contrast</dt><dd>The injector protocol linked to each scanning series, and the injector contrast preset: preset name, phase, flow rate, volume, concentration, duration, ratio and formula.</dd>
           <dt>Timing / delays</dt><dd>For each scanning series: start time (the scan delay after injection), wait time between phases, and for dynamic scans the start/end times and number of scans. Differences go on the review lists as Important.</dd>
           <dt>Direction</dt><dd>Scan direction (craniocaudal or caudocranial) for each scanning series. Differences go on the review lists as Important.</dd>
