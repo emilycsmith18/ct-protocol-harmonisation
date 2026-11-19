@@ -178,7 +178,7 @@ const focusOn = () => !!(S.result && S.focus >= 0);
 function compute() {
   const fp = focusPool();
   let act = fp ? fp.pool : activeExports();
-  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeSandV, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeWorkflow: !!S.settings.includeWorkflow };
+  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeSandV, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeWorkflow: !!S.settings.includeWorkflow };
   S.opts = o;
   let ref = basisRef(act);
   if (fp && ref && ref.id === fp.focus.id) ref = null;
@@ -257,22 +257,24 @@ function renderSettings() {
   const opts = [['*', 'All loaded exports']].concat(ps.map(p => [p, p ? `${p} exports only` : 'Untagged exports only']));
   $('phaseSel').innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}" ${effPhase() === v ? 'selected' : ''}>${esc(t)} (${v === '*' ? ready().filter(x => x.include).length : ready().filter(x => x.include && (x.phase || '') === v).length})</option>`).join('');
   { const fp = focusPool(), act = fp ? fp.pool.filter(x => x.id !== fp.focus.id) : activeExports(), ref = basisRef(act); $('basisSel').innerHTML = `<option value="majority">Majority of scanners</option>` + act.map(x => `<option value="${esc(x.id)}" ${ref && ref.id === x.id ? 'selected' : ''}>${esc(x.label)} (reference)</option>`).join(''); if (!ref) $('basisSel').value = 'majority'; }
-  $('optChild').checked = !S.settings.excludeChild; $('optTrauma').checked = !S.settings.excludeTrauma; $('optNonClin').checked = !S.settings.excludeNonClinical;
+  $('optChild').checked = !S.settings.excludeChild; $('optTrauma').checked = !S.settings.excludeTrauma; $('optSubtraction').checked = !S.settings.excludeSubtraction; $('optNonClin').checked = !S.settings.excludeNonClinical;
   $('optScouts').checked = !!S.settings.includeScouts; $('optSandV').checked = !!S.settings.includeSandV; $('optBolus').checked = !!S.settings.includeBolus; $('optContrast').checked = !!S.settings.includeContrast;
   optCounts();
   RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optWorkflow').checked = !!S.settings.includeWorkflow; $('optSureIQ').checked = !!S.settings.includeSureIQ;
 }
 function optCounts() {
-  const names = { t: new Set(), q: new Set(), c: new Set() };
+  const names = { t: new Set(), s: new Set(), q: new Set(), c: new Set() };
   for (const x of activeExports()) for (const e of x.exams || []) {
     if (e.tree !== 'User') continue;
     const k = (e.ptype || '') + '|' + e.name.toLowerCase();
     if (e.ptype === 'Child') names.c.add(k);
     if (e.ptype === 'Trauma' || /trauma|bastion/i.test(e.name)) names.t.add(k);
+    else if (/subtract/i.test(e.name)) names.s.add(k);
     else if (/\bQA\b|phantom|calibration|research|service|\btest\b|backup/i.test(e.name)) names.q.add(k);
   }
   $('nChild').textContent = names.c.size ? '(' + names.c.size + ')' : '';
   $('nTrauma').textContent = names.t.size ? '(' + names.t.size + ')' : '';
+  $('nSubtraction').textContent = names.s.size ? '(' + names.s.size + ')' : '';
   $('nNonClin').textContent = names.q.size ? '(' + names.q.size + ')' : '';
 }
 /* ---------- show / hide for every panel ---------- */
@@ -295,7 +297,7 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optSandV', 'includeSandV'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconSemar', 'reconSemar'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconSpecial', 'reconSpecial'], ['optWorkflow', 'includeWorkflow'], ['optSureIQ', 'includeSureIQ']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optSandV', 'includeSandV'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconSemar', 'reconSemar'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconSpecial', 'reconSpecial'], ['optWorkflow', 'includeWorkflow'], ['optSureIQ', 'includeSureIQ']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
 
@@ -420,7 +422,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'Scouts' : null, opt.includeSandV ? 'S&V' : null, opt.includeBolus ? 'SureStart / S&S' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeWorkflow ? 'Workflow defaults' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'Scouts' : null, opt.includeSandV ? 'S&V' : null, opt.includeBolus ? 'SureStart / S&S' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice interval' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeWorkflow ? 'Workflow defaults' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));

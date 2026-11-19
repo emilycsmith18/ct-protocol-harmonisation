@@ -8,6 +8,7 @@ const fv = v => (isNA(v) ? 'nan' : String(v));   // '{}'.format(NaN)
 const NON_DIAG = new Set(['Scanogram', 'SandV', 'SureStart', 'SandS', 'ContrastPreset']);
 const EXCL_NAME = /\bQA\b|phantom|calibration|research|service|\btest\b|backup/i;
 const TRAUMA_NAME = /trauma|bastion/i;
+const SUBTRACTION_NAME = /subtract/i;
 const AEC_F = ['SD', 'XY-Modulation', 'Min mA', 'Max mA', 'Slice Thickness (mm)', 'SUREIQ'];
 const CORE = ['kV', 'AEC / mA', 'Collimation', 'Pitch', 'Rotation time (s)'];
 const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
@@ -70,6 +71,7 @@ function buildProtocols(exp, o) {
     const ptype = e.ptype || '';
     if (o.excludeChild && ptype === 'Child') { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Paediatric' }); return; }
     if (o.excludeTrauma && (ptype === 'Trauma' || TRAUMA_NAME.test(e.name))) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Trauma' }); return; }
+    if (o.excludeSubtraction && SUBTRACTION_NAME.test(e.name)) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Subtraction' }); return; }
     if (o.excludeNonClinical && EXCL_NAME.test(e.name)) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'QA / non-clinical' }); return; }
     const series = [];
     let nDiag = 0;
