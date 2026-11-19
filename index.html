@@ -66,31 +66,6 @@
     <div class="optgroup"><span class="lab">Settings</span>
       <label class="tog" title="SureIQ preset and recon SureIQ differences on the harmonisation review lists"><input type="checkbox" id="optSureIQ"><span>SureIQ on review lists</span></label>
     </div>
-    <details class="optinfo"><summary>What&rsquo;s compared?</summary>
-      <div class="optinfo-body">
-        <p><b>Always compared:</b> User protocols only (not Default or Service). For every scanning series (helical, volume, vHP and so on): kV, mA or SureExposure preset (resolved to its SD, XY modulation, min&ndash;max mA, reference slice and SureIQ), collimation, pitch and rotation time. SureExposure presets are always compared and listed. Ticked buttons add more; unticked ones are left out.</p>
-        <dl>
-          <dt>Paediatric</dt><dd>On by default. Untick to leave out every protocol in the Child tab, Child SureExposure presets, and SureIQ presets with paediatric in their name, from the agreement figures, review lists and tables.</dd>
-          <dt>Trauma</dt><dd>Protocols in the Trauma patient-type tab, and any protocol with &ldquo;Trauma&rdquo; or &ldquo;Bastion&rdquo; in its name. The number shows how many protocols this would add.</dd>
-          <dt>Subtraction</dt><dd>On by default. Untick to leave out any protocol with &ldquo;Subtraction&rdquo; in its name. The number shows how many protocols this matches.</dd>
-          <dt>QA / non-clinical</dt><dd>Protocols whose names contain QA, phantom, calibration, research, service, test or backup.</dd>
-          <dt>SPRs</dt><dd>Scan projection radiograph (SPR, also called scout, scanogram or topogram) kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA SPR rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
-          <dt>Monitoring scans</dt><dd>Single-level checking acquisitions such as bolus tracking and biopsy guidance: SureStart, S&amp;S and S&amp;V series. Compares kV, mA, collimation, pitch and rotation, plus SureStart mode, interval and trigger thresholds. On the review lists only kV and mA differences are listed for these.</dd>
-          <dt>Injector / contrast</dt><dd>The injector protocol linked to each scanning series, and the injector contrast preset: preset name, phase, flow rate, volume, concentration, duration, ratio and formula.</dd>
-          <dt>Timing / delays</dt><dd>For each scanning series: start time (the scan delay after injection), wait time between phases, and for dynamic scans the start/end times and number of scans. Differences go on the review lists as Important.</dd>
-          <dt>Direction</dt><dd>Scan direction (craniocaudal or caudocranial) for each scanning series. Differences go on the review lists as Important.</dd>
-          <dt>CFOV</dt><dd>Scan field of view for each scanning series. It selects the bowtie filter, so it affects dose and image quality. Differences go on the review lists as Important.</dd>
-          <dt>Recon (any)</dt><dd>Each recon is matched by its type and slice thickness, which are always shown once any recon button is on. Where a scanner has more than one recon of the same type and thickness, the one with the closest kernel, SureIQ and recon process is used, whichever buttons are on. Order doesn&rsquo;t matter and extra recons are ignored.</dd>
-          <dt>Kernel / SureIQ / process</dt><dd>FC kernel, SureIQ preset and recon process (AIDR 3D, AiCE, FBP). These go on the review lists.</dd>
-          <dt>SEMAR</dt><dd>SEMAR on or off for each recon. Differences go on the review lists.</dd>
-          <dt>BHC / OSR</dt><dd>BHC and OSR. Shown in the comparison only.</dd>
-          <dt>Slice interval</dt><dd>Slice interval and interpolation. Shown in the comparison only.</dd>
-          <dt>Cardiac / dynamic</dt><dd>Application type, cardiac phase, time interval, Xact+, AMC, time averaging, SURESubtraction. Shown in the comparison only.</dd>
-          <dt>SureIQ on review lists</dt><dd>Only changes the harmonisation review lists. The SureIQ comparison table is always available.</dd>
-          <dt>Ignored</dt><dd>The UE0 setting (the Filter field) is never compared: not in recons, SureIQ presets or the review lists. Scan range and start/end positions, D-FOV, image transfer, voice prompts, breath-hold time and total scan time are never compared either: radiographers set them per patient, or they don&rsquo;t change the scan.</dd>
-        </dl>
-      </div>
-    </details>
   </section>
 
   <section class="panel" id="dashPanel" aria-labelledby="h-dash" hidden>

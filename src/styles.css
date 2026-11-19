@@ -328,13 +328,6 @@ table.matrix td.vblank { background: transparent; }
 table.detail tr.sub th { background: var(--sunk); font: 500 .74rem/1.2 var(--f-body); color: var(--muted); text-transform: uppercase; letter-spacing: .06em; position: static; }
 
 .tog span .n { font-style: normal; font-family: var(--f-mono); font-size: .76rem; opacity: .75; }
-.optinfo { flex-basis: 100%; font-size: .86rem; }
-.optinfo > summary { cursor: pointer; color: var(--accent); font-weight: 500; width: max-content; }
-.optinfo-body { max-height: 50vh; overflow: auto; padding-top: 8px; }
-.optinfo-body p { margin: 0 0 8px; max-width: 95ch; }
-.optinfo dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
-.optinfo dt { font-weight: 600; } .optinfo dd { margin: 0; color: var(--muted); max-width: 90ch; }
-@media (max-width: 640px) { .optinfo dl { grid-template-columns: minmax(0, 1fr); } .optinfo dd { margin-bottom: 6px; } }
 .panel.collapsed > :not(.panel-head) { display: none !important; }
 .panel.collapsed { gap: 0; }
 .panel-head .fold { margin-left: auto; color: var(--accent); font-size: .82rem; font-weight: 500; background: none; border: 0; padding: 2px 0; }
