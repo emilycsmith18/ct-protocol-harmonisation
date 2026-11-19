@@ -1,6 +1,6 @@
 # Claude Code instructions
 
-This repository is the working source for **CT Protocol Compare**. Em should be able to work conversationally: ask for a change, have it implemented in the real application, and have the same live URL update after the change is pushed.
+This repository is the working source for **CT Protocol Compare**. Em works on it conversationally: ask for a change, have it implemented in the real application, checked, committed and pushed.
 
 ## Normal workflow
 
@@ -10,12 +10,11 @@ Unless Em explicitly asks for something different:
 2. Make the smallest coherent source change that satisfies the request.
 3. Read `docs/rules.md` before changing parsing, matching, comparison, priority or clinical behaviour.
 4. Run `npm run check`.
-5. For UI/interaction changes, use the local Vite app to check the affected behaviour in a browser when practical.
+5. For UI/interaction changes, check the affected behaviour in the local Vite app when practical.
 6. Commit with a concise message and push `main`.
+7. Tell Em what changed and what was checked.
 
-8. Tell Em what changed and whether the automated checks/deployment succeeded.
-
-There is no staging site or release branch. Do not introduce one unless Em asks for it.
+Do not make Em perform Git or deployment steps manually. Pushing `main` is the normal end of the development workflow on this workstation; deployment automation is configured locally outside the repository.
 
 ## Architecture
 
@@ -24,8 +23,7 @@ There is no staging site or release branch. Do not introduce one unless Em asks 
 - `src/compare.js` — deterministic comparison and review-list engine.
 - `src/parser.js` — Canon EP Export parser.
 - `src/parser.worker.js` — Web Worker wrapper so parsing does not block the UI.
-
-- `Dockerfile` — self-hosted build of the same `dist/` output.
+- `Dockerfile` — portable self-hosted build of the same `dist/` output.
 
 The application has no required backend. Do not add server-side processing, accounts, databases or export uploads unless Em explicitly asks for a capability that requires them.
 
@@ -38,12 +36,9 @@ The application has no required backend. Do not add server-side processing, acco
 - Parser/comparison changes need representative real-export validation. Ordinary UI changes do not require rerunning every historic export.
 - Do not silently alter established comparison rules while refactoring UI or build infrastructure.
 
-## Build and hosting
+## Commands
 
 - `npm run dev` — local development server.
 - `npm run check` — syntax checks + production Vite build.
 - `npm run build` — create `dist/`.
-- `npm run deploy` — manual Cloudflare fallback only; normal hosted deployment is Cloudflare Builds after push.
 - `docker compose up -d --build` — local/self-hosted container.
-
-The Cloudflare-hosted site, Docker image and static self-hosted build must all come from the same source and behave equivalently.
