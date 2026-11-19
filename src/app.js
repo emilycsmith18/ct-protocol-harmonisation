@@ -1,5 +1,5 @@
 import {
-  regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
+  alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
   ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
   diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
   cv, fv, isDecub, pkey, scanoView
@@ -601,12 +601,14 @@ function blockHtml(r) {
   const nS = Math.max(...cols.map(x => x.c.series.length));
   let nDis = 0, html = '';
   for (let si = 0; si < nS; si++) {
-    const ss = cols.map(x => x.c.series[si]);
+    const ss = alignRecons(cols.map(x => x.c.series[si]));
     const types = [...new Set(ss.filter(Boolean).map(s => typeName(s.type)))];
     const labels = [...new Set((FO && ss[dsel[0]] ? [ss[dsel[0]]] : ss).filter(Boolean).map(s => s.label).filter(Boolean))];
     html += `<tr class="series"><th>Series ${si + 1}</th><th colspan="${ncol}">${esc(types.join(' / '))}${labels.length ? ' <span class="muted" style="font-weight:400">' + esc(labels.join(' / ')) + '</span>' : ''}${ss.some(s => !s) ? ' <span class="flag">≠ not on every scanner</span>' : ''}${types.length > 1 ? ' <span class="flag">≠ series type differs</span>' : ''}</th></tr>`;
     const names = []; const seen = new Set();
     ss.forEach(s => s && s.fields.forEach(([f]) => { if (f !== 'type' && !seen.has(f)) { seen.add(f); names.push(f); } }));
+    const rn = f => { const m = /^R(\d+) /.exec(f); return m ? +m[1] : 0; }; // recon slots in order, after the series fields
+    names.splice(0, names.length, ...names.filter(f => !rn(f)), ...names.filter(f => rn(f)).map((f, k) => [f, k]).sort((x, y) => rn(x[0]) - rn(y[0]) || x[1] - y[1]).map(x => x[0]));
     const fieldRow = (f, get, compared) => {
       const vals = cols.map((x, j) => (ss[j] ? get(x, ss[j]) : undefined));
       const present = vals.filter(v => v !== undefined);
@@ -1024,14 +1026,16 @@ function diffBrief(R, r, i) {
   const peers = ref ? [ref] : others.filter(c => c.series.length === me.series.length);
   const short = v => { v = String(v ?? ''); return v === '' ? '—' : v.length > 28 ? v.slice(0, 27) + '…' : v; };
   const out = [];
-  me.series.forEach((s, si) => {
+  me.series.forEach((s0, si) => {
+    const [s, ...ps] = alignRecons([s0, ...peers.map(c => c.series[si])]); // recons lined up by content, not order
+    const pk = peers.map((c, k) => ({ series: { [si]: ps[k] } }));
     const mine = new Map(s.fields.map(x => [x[0], x])), names = new Set(s.fields.map(x => x[0]));
-    peers.forEach(c => (c.series[si] ? c.series[si].fields : []).forEach(x => names.add(x[0])));
+    pk.forEach(c => (c.series[si] ? c.series[si].fields : []).forEach(x => names.add(x[0])));
     for (const f of names) {
-      const pv = peers.map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
+      const pv = pk.map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
       const maj = ref ? pv[0] : majorityValue(pv); const mx = mine.get(f), mv = mx ? mx[1] : '';
       if (maj === null || mv === maj) continue;
-      const px = peers.map(c => c.series[si] && c.series[si].fields.find(y => y[0] === f)).find(x => x && x[1] === maj);
+      const px = pk.map(c => c.series[si] && c.series[si].fields.find(y => y[0] === f)).find(x => x && x[1] === maj);
       let a1 = mx && mx[2] ? mx[2] : prettify(f, mv), b1 = px && px[2] ? px[2] : prettify(f, maj);
       const ta = String(a1).split(/\s*(?:\||\/\/)\s*/), tb = String(b1).split(/\s*(?:\||\/\/)\s*/);
       if (ta.length > 1 && ta.length === tb.length) { const d = ta.map((t, k) => t !== tb[k] ? k : -1).filter(k => k >= 0); if (d.length) { a1 = d.map(k => ta[k]).join(', '); b1 = d.map(k => tb[k]).join(', '); } }
