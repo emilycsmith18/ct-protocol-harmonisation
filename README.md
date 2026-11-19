@@ -14,6 +14,7 @@ CT Protocol Compare is designed for protocol optimisation and harmonisation work
 
 It provides:
 
+- **Single-scanner protocol view** — load one export to browse its User protocols as cards, grouped by body part, showing each series' kV, mA/SureExposure, collimation, pitch and rotation time.
 - **Multi-scanner comparison** — load exports from several scanners and compare their User protocols together.
 - **Agreement overview** — see headline acquisition agreement and scanner-by-scanner summaries.
 - **Protocol matrix** — see which protocols are shared, missing, uncommon, differently named or differently configured across the estate.
