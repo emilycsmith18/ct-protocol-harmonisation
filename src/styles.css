@@ -1,3 +1,6 @@
+/* The hidden attribute always wins: panels set their own display, which would otherwise keep 'hidden' sections on screen. */
+[hidden] { display: none !important; }
+
 /* Layout: one working column - exports, comparison settings, summary, then the protocol matrix; protocol detail opens as a side sheet. */
 :root {
   --bg: #eef2f5; --surface: #ffffff; --sunk: #f6f8fa; --ink: #15212c; --muted: #586776; --line: #d5dde4; --line-strong: #b9c4ce;
