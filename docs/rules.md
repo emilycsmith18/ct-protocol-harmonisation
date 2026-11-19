@@ -17,7 +17,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
-- Optional toggles add SPRs (scan projection radiographs), S&V, SureStart/S&S, injector details (including the injector protocol linked to each series), scan timing/delays, scan direction, CFOV, and reconstruction details.
+- Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction, CFOV, and reconstruction details.
 - Scan range and start/end positions, D-FOV, image transfer, voice prompts, breath-hold time and total scan time are never compared: they are set per patient, are not reliably exported, or do not change the scan.
 
 ## Matching
