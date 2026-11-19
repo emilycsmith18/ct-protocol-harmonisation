@@ -433,10 +433,10 @@ const SD_URGENT = 0.2; // Urgent if SD differs from most scanners by more than 2
    SureExposure preset instead. */
 const NOT_ACQ = new Set(['Missing protocol', 'Uncommon protocol', 'Name differs', 'Different AEC preset name (same settings)']);
 function rowDiffs(R, ci) {
-  const covered = new Set(), out = new Map();
+  const covered = new Map(), out = new Map();
   const add = (k, kind) => { if (!out.has(k)) out.set(k, []); out.get(k).push(kind); };
   for (const x of todoFor(ci, R, [], covered)) if (x.rowKey && x.area === 'protocol' && !NOT_ACQ.has(x.kind)) add(x.rowKey, x.kind);
-  covered.forEach(k => add(k, 'covered'));
+  covered.forEach((kind, k) => add(k, kind));
   return out;
 }
 function todoFor(ci, R, rules, probe) {
@@ -476,14 +476,16 @@ function todoFor(ci, R, rules, probe) {
           const rawVals = peers.map(([x, i]) => raw(x, i)); const rawMine = raw(c, ci); const rawMaj = majorityValue(rawVals);
           const isPreset = rawMine && !/^[\d.\/ ]+$/.test(rawMine) && !/Manual/.test(rawMine) && !/\*\*\*/.test(rawMine);
           const sameSettings = vals.every(v => v === mine);
+          // For the matrix / agreement: this protocol only differs if its preset's settings differ from most scanners'.
+          const coveredBy = () => { if (!probe) return; const m = majorityValue(vals); if (m !== mine && !probe.has(r.rowKey)) probe.set(r.rowKey, m === null ? 'Needs a decision' : 'covered'); else if (m !== null && m !== mine) probe.set(r.rowKey, 'covered'); };
           // Same preset spelt differently -> a preset naming fix (SureExposure section), not a protocol change.
           const rawMajN = majorityValue(rawVals.map(pkey));
-          if (isPreset && rawMajN !== null && rawMajN === pkey(rawMine)) { found++; if (probe && !sameSettings) probe.add(r.rowKey); continue; } // covered by the SureExposure section
+          if (isPreset && rawMajN !== null && rawMajN === pkey(rawMine)) { found++; coveredBy(); continue; } // covered by the SureExposure section
           if (isPreset && rawMaj !== null && rawMaj !== rawMine && sameSettings) {
             items.push({ ...proto, tier: 'tidy', kind: 'Different AEC preset name (same settings)', series: si + 1, seriesType: s.type, param: 'mA / AEC preset', mine: rawMine, target: rawMaj }); found++; continue;
           }
           if (sameSettings) continue;
-          if (isPreset && rawMaj === rawMine) { found++; if (probe) probe.add(r.rowKey); continue; }
+          if (isPreset && rawMaj === rawMine) { found++; coveredBy(); continue; }
           if (isPreset && rawMajN !== null && rawMajN !== pkey(rawMine)) {
             const tgt = majorityValue(rawVals.filter(v => pkey(v) === rawMajN)) || rawVals.find(v => pkey(v) === rawMajN);
             items.push({ ...proto, tier: tierFor('mA / AEC preset', s.type), kind: 'Different AEC preset', series: si + 1, seriesType: s.type, param: 'mA / AEC preset', mine: rawMine, target: tgt }); found++; continue;
