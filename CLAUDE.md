@@ -47,4 +47,4 @@ The application has no required backend. Do not add server-side processing, acco
 
 ## Documentation expectations
 
-Keep the public documentation useful to clinicians, technical reviewers and self-hosters. The README should explain what the application does and how its comparison model works before discussing installation. Keep private/home infrastructure details out of the public repository.
+Keep the repository documentation useful to clinicians, technical reviewers and self-hosters. The README should explain what the application does and how its comparison model works before discussing installation. Keep private/home infrastructure details out of the repository. Do not invent contribution, licensing, governance or release policies that Em has not explicitly decided.
