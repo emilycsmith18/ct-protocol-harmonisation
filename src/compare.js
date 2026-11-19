@@ -13,19 +13,19 @@ const AEC_F = ['SD', 'XY-Modulation', 'Min mA', 'Max mA', 'Slice Thickness (mm)'
 const CORE = ['kV', 'AEC / mA', 'Collimation', 'Pitch', 'Rotation time (s)'];
 const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
   ContrastPreset: ['Name', 'Phase', 'Flow Rate (mL/s)', 'Volume (mL)', 'Concentration (mgI/mL)', 'Duration (s)', 'Ratio', 'Formula'] };
-const WORKFLOW = ['Range (mm)', 'Start Position (mm)', 'End Position (mm)', 'Direction', 'Start', 'Prescan Voice', 'Postscan Voice', 'Voice Coach',
-  'Voice Timing', 'Breath Hold Time', 'Start time (s)', 'Wait time (s)', 'Total scan time (s)', 'Start Time (s)', 'End Time (s)', '# of scan', 'CFOV',
-  'Contrast Protocol Name', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3', 'Lock Position'];
+/* Optional per-series scan settings, each switched on by its own toggle. Scan range/positions, voice prompts, breath-hold
+   and total scan time are deliberately never compared: they are set per patient or don't change the scan. */
+const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
+  includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'] };
+const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat());
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC',
-  'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'];
+  'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval', 'Transfer'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
 const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], semar: ['SEMAR'], artefact: ['BHC', 'OSR'], slices: ['Slice interval (mm)', 'Interp'],
-  special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'] };
+  special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'], transfer: ['Transfer'] };
 const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); return g.length ? s : null; };
-const RECON_WORKFLOW = ['D-FOV', 'Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Transfer'];
 const SCANO_CORE = ['kV', 'mA'];
-const SCANO_WORKFLOW = ['Range (mm)', 'Start Position (mm)', 'End Position (mm)', 'Direction', 'Display Filter', 'Prescan Voice', 'Postscan Voice'];
 
 function nkeyName(n) { return n.toLowerCase().split(' with ').join('+').replace(/[^a-z0-9+<>]/g, ''); }
 
@@ -87,7 +87,6 @@ function buildProtocols(exp, o) {
         for (const r of rows) {
           const v = scanoView(r['Scano angle'], isDecub(e.name));
           for (const k of SCANO_CORE) add(v + ' ' + k, r[k]);
-          if (o.includeWorkflow) for (const k of SCANO_WORKFLOW) add(v + ' ' + k, r[k]);
         }
       } else if (type === 'ContrastPreset') {
         for (const k of SCOUT_EXTRA.ContrastPreset) add(k, s.params[k]);
@@ -98,7 +97,7 @@ function buildProtocols(exp, o) {
         add('Pitch', s.params.Pitch);
         add('Rotation time (s)', s.params['Rotation time (s)']);
         if (SCOUT_EXTRA[type]) for (const k of SCOUT_EXTRA[type]) add(k, s.params[k]);
-        if (o.includeWorkflow) for (const k of WORKFLOW) if (k in s.params) add(k, s.params[k]);
+        for (const [opt, keys] of Object.entries(SCAN_OPTS)) if (o[opt]) for (const k of keys) if (k in s.params) add(k, s.params[k]);
       }
       let reconsOut = null;
       if (RK && type !== 'Scanogram') {
@@ -106,7 +105,6 @@ function buildProtocols(exp, o) {
         const recs = s.recons.map(r => {
           const rf = [];
           for (const k of RECON_CORE) if (k in r && RK.has(k)) rf.push(k === 'SUREIQ' ? iqField(exp, r[k]) : [k === 'Reconstruction' ? 'Recon type' : k, k === 'Reconstruction' ? cv(r[k]).replace(/\d+$/, '') : cv(r[k])]);
-          if (o.includeWorkflow) for (const k of RECON_WORKFLOW) if (k in r) rf.push([k, cv(r[k])]);
           return { fields: rf, desc: JSON.stringify(rf.filter(x => x[1] !== '').map(x => [x[0], x[1]])), name: cv(r.Reconstruction), match: { FC: cv(r.FC), SUREIQ: iqField(exp, r.SUREIQ)[1], 'Recon Process': cv(r['Recon Process']) } };
         }).map(r => { const m = new Map(r.fields); r.sortKey = JSON.stringify(['Recon type', 'Slice Thickness (mm)', 'FC', 'SUREIQ', 'Recon Process', 'SEMAR'].map(k => m.get(k) || '')) + r.desc; return r; })
           .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0)); // line up by what the recon is, not console order
@@ -280,14 +278,13 @@ function majorityValue(values) {
   return s.length === 1 || s[0][1] > s[1][1] ? s[0][0] : null;
 }
 const URGENT_RE = /(^|\s)(kV|mA)$|AEC \/ mA|Collimation|Pitch|Rotation time|SUREIQ|^SD$|XY-Modulation|Min mA|Max mA|Slice Thickness \(mm\)$/;
-const WORKFLOW_SET = new Set(WORKFLOW.concat(RECON_WORKFLOW, SCANO_WORKFLOW));
 /* Priority (set 28 Oct): Urgent = kV / mA / AEC on a helical scan (incl. the AEC settings in SureExposure presets);
    Important = other dose-related settings; Tidy-up = everything else. */
 const isHelical = t => /Helical|vHP/.test(t || '');
 function tierFor(f, type) {
   if (type === 'Scanogram') return 'tidy';
   if (/(^|\s)kV$/.test(f) || f === 'AEC / mA' || f === 'mA / AEC preset') return isHelical(type) ? 'urgent' : 'important';
-  if (f === 'Collimation' || f === 'Pitch' || f === 'Rotation time (s)' || f === 'type') return NON_DIAG.has(type) ? 'tidy' : 'important';
+  if (f === 'Collimation' || f === 'Pitch' || f === 'Rotation time (s)' || f === 'type' || SCAN_OPT_FIELDS.has(f)) return NON_DIAG.has(type) ? 'tidy' : 'important';
   return 'tidy';
 }
 function seTier(f) { return ['SD', 'XY-Modulation', 'Min mA', 'Max mA'].includes(f) ? 'urgent' : 'important'; }
@@ -296,7 +293,7 @@ function fieldTier(f) {
   if (/^R\d+ /.test(f) && base === 'SUREIQ') return 'urgent';
   if (/^R\d+ /.test(f) && base === 'Slice Thickness (mm)') return 'important';
   if (URGENT_RE.test(f) && !/^R\d+ /.test(f)) return 'urgent';
-  if (WORKFLOW_SET.has(base)) return 'tidy';
+  if (/^R\d+ /.test(f) && base === 'Transfer') return 'tidy';
   return 'important';
 }
 const TIER_ORDER = { urgent: 0, important: 1, tidy: 2 };
@@ -330,8 +327,6 @@ function presetNameItem(items, area, v, peers, labelOf, seriesType) {
     items.push({ ...base, kind: 'Needs a decision', target: '', options: [...g.entries()].map(([value, scanners]) => ({ value, scanners })) });
   } else if (maj !== v.label) items.push({ ...base, kind: 'Spelling differs', target: maj });
 }
-// Settings never listed on to-do lists (still shown in the comparison view).
-const TODO_IGNORE = /(^|\s)(Start Position \(mm\)|End Position \(mm\)|Transfer|Total scan time \(s\))$/;
 function onlyReconDiff(c, present) {
   // true if, ignoring every recon field, this protocol matches some other scanner's -> differences are recon-only
   const strip = p => JSON.stringify(p.series.map(s => s.fields.filter(([k, v]) => v !== '' && !/^R\d+ |^Recons \(n\)$/.test(k))));
@@ -339,6 +334,7 @@ function onlyReconDiff(c, present) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
+const RECON_TODO = RECON_SIG.concat('Transfer'); // Transfer (where images are sent) is only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();
@@ -447,7 +443,6 @@ function todoFor(ci, R, rules) {
       const names = new Set(); peers.forEach(([x]) => x.series[si].fields.forEach(([f]) => names.add(f)));
       for (const f of names) {
         if (/^R\d+ |^Recons \(n\)$/.test(f)) continue;
-        if (TODO_IGNORE.test(f)) { const vs = peers.map(([x]) => { const m = x.series[si].fields.find(z => z[0] === f); return m ? m[1] : ''; }); if (vs.some(v => v !== vs[0])) found++; continue; } // not wanted on to-do lists
         const val = x => { const m = x.series[si].fields.find(z => z[0] === f); return m ? m[1] : ''; };
         const vals = peers.map(([x]) => val(x));
         const mine = val(c);
@@ -504,7 +499,7 @@ function todoFor(ci, R, rules) {
         });
         if (!others.length) continue;
         const mm = fm(mr);
-        for (const k of RECON_SIG) {
+        for (const k of RECON_TODO) {
           const mine = mm.get(k) || '';
           const vals = [mine, ...others.map(([r]) => fm(r).get(k) || '')];
           if (vals.every(v => v === mine)) continue;
