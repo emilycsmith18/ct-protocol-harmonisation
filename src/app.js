@@ -979,8 +979,8 @@ $('dlSeCsv').onclick = () => { if (S.result) offer(seStem() + '.csv', seGridCSV(
 
 /* ---------- matrix ---------- */
 const ICON = { same: '✓', diff: '≠', split: '?', missing: '✕', extra: '+', na: '·', ref: '◆' };
-const STATE_TXT = { same: 'Matches the majority', diff: 'Differs from the majority', split: 'No majority setting: scanners are split, needs a decision', missing: 'Missing (most scanners have it)', extra: 'On fewer than half the scanners', na: 'Not present', ref: 'Reference' };
-const stateTxt = st => { const rl = refLabel(); if (!rl) return STATE_TXT[st]; return ({ same: 'Matches ' + rl, diff: 'Differs from ' + rl, missing: 'Missing (' + rl + ' has it)', extra: 'Not on ' + rl, ref: 'Reference scanner' })[st] || STATE_TXT[st]; };
+const STATE_TXT = { same: 'Matches the majority', diff: 'Differs from the majority', split: 'No majority setting: scanners are split, needs a decision', missing: 'Missing (most scanners have it)', extra: 'On fewer than half the scanners', na: 'Not on this scanner: uncommon protocol, nothing to do', ref: 'Reference' };
+const stateTxt = st => { const rl = refLabel(); if (!rl) return STATE_TXT[st]; return ({ same: 'Matches ' + rl, diff: 'Differs from ' + rl, missing: 'Missing (' + rl + ' has it)', extra: 'Not on ' + rl, na: 'Not on this scanner or ' + rl + ', nothing to do', ref: 'Reference scanner' })[st] || STATE_TXT[st]; };
 // Volume versions of helical protocols on Aquilion ONE scanners (e.g. "Knee Volume", "Extremity 16 - 35kg Vol")
 const VOL_RE = /\s*\bvol(ume)?\b\.?/i;
 function volVariants() {
@@ -1040,8 +1040,8 @@ function diffBrief(R, r, i) {
 }
 function renderMatrix() {
   { const rl = refLabel(); $('legendBasis').outerHTML = '<span id="legendBasis" style="display:contents">' + (rl
-      ? `<span><i class="sw st-ref">\u25c6</i>Reference (${esc(rl)})</span><span><i class="sw st-same">\u2713</i>Matches reference</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-missing">\u2715</i>Missing (on reference)</span><span><i class="sw st-extra">+</i>Not on reference</span>`
-      : `<span><i class="sw st-same">\u2713</i>Matches majority</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-split">?</i>No majority (needs a decision)</span><span><i class="sw st-missing">\u2715</i>Missing</span><span><i class="sw st-extra">+</i>On fewer than half</span>`) + '</span>'; }
+      ? `<span><i class="sw st-ref">\u25c6</i>Reference (${esc(rl)})</span><span><i class="sw st-same">\u2713</i>Matches reference</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-missing">\u2715</i>Missing (reference has it)</span><span><i class="sw st-extra">+</i>Not on reference</span><span><i class="sw st-na">\u00b7</i>Not here or on reference (nothing to do)</span>`
+      : `<span><i class="sw st-same">\u2713</i>Matches majority</span><span><i class="sw st-diff">\u2260</i>Differs</span><span><i class="sw st-split">?</i>No majority (needs a decision)</span><span><i class="sw st-missing">\u2715</i>Missing (most scanners have it)</span><span><i class="sw st-extra">+</i>On fewer than half</span><span><i class="sw st-na">\u00b7</i>Not here, uncommon (nothing to do)</span>`) + '</span>'; }
   const R = S.result;
   const has = R && R.preps.length;
   $('matrixControls').hidden = !has;
