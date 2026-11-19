@@ -609,14 +609,14 @@ function blockHtml(r) {
     ss.forEach(s => s && s.fields.forEach(([f]) => { if (f !== 'type' && !seen.has(f)) { seen.add(f); names.push(f); } }));
     const rn = f => { const m = /^R(\d+) /.exec(f); return m ? +m[1] : 0; }; // recon slots in order, after the series fields
     names.splice(0, names.length, ...names.filter(f => !rn(f)), ...names.filter(f => rn(f)).map((f, k) => [f, k]).sort((x, y) => rn(x[0]) - rn(y[0]) || x[1] - y[1]).map(x => x[0]));
-    const fieldRow = (f, get, compared) => {
+    const fieldRow = (f, get, compared, partial) => { // partial: a scanner without this row is not a difference
       const vals = cols.map((x, j) => (ss[j] ? get(x, ss[j]) : undefined));
       const present = vals.filter(v => v !== undefined);
       const jr = cols.findIndex(x => x.i === R.refIdx);
       const maj = jr >= 0 && vals[jr] !== undefined ? vals[jr] : majorityValue(present);
       const fv = FO ? vals[dsel[0]] : undefined;
-      const dis = FO ? (present.length > 0 && (fv === undefined ? compared : maj === null ? present.some(v => v !== present[0]) : fv !== maj))
-        : present.some(v => v !== present[0]) || (compared && present.length < cols.length && present.length > 0);
+      const dis = FO ? (present.length > 0 && (fv === undefined ? compared && !partial : maj === null ? present.some(v => v !== present[0]) : fv !== maj))
+        : present.some(v => v !== present[0]) || (compared && !partial && present.length < cols.length && present.length > 0);
       if (dis && compared) nDis++;
       const majTd = FO ? `<td class="muted">${maj === null ? (present.length ? 'no majority' : '\u2013') : esc(maj === '' ? '\u2014' : prettify(f, maj))}</td>` : '';
       const tds = dsel.map(j => vals[j]).map(v => {
@@ -627,7 +627,10 @@ function blockHtml(r) {
       return `<tr class="${dis ? 'dis' : ''} ${compared ? '' : 'other'}"><th class="fld" scope="row">${esc(f)}</th>${tds}</tr>`;
     };
     for (const f of names) {
-      html += fieldRow(f, (x, s) => { const m = s.fields.find(z => z[0] === f); return m ? (m[2] || m[1]) : ''; }, true);
+      // Recons are compared only between scanners that have that recon; an extra or missing one isn't a setting difference
+      // (missing recon sets are listed in the review lists when the slice thickness / interval toggle is on).
+      const slot = /^R\d+ /.exec(f), has = s => !slot || s.fields.some(z => z[0].startsWith(slot[0]));
+      html += fieldRow(f, (x, s) => { if (!has(s)) return undefined; const m = s.fields.find(z => z[0] === f); return m ? (m[2] || m[1]) : ''; }, f !== 'Recons (n)', !!slot);
       if (f === 'AEC / mA') html += fieldRow('mA as set', (x, s) => { const p = rawParams(x.exp, x.c, s); return p.mA || p['mA Phase1/Phase2/Phase3'] || ''; }, false);
     }
     // SPR scan order: one row, tube angles in the order scanned. kV and mA are already in the compared rows above.
@@ -1032,7 +1035,11 @@ function diffBrief(R, r, i) {
     const mine = new Map(s.fields.map(x => [x[0], x])), names = new Set(s.fields.map(x => x[0]));
     pk.forEach(c => (c.series[si] ? c.series[si].fields : []).forEach(x => names.add(x[0])));
     for (const f of names) {
-      const pv = pk.map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
+      if (f === 'Recons (n)') continue;
+      const slot = /^R\d+ /.exec(f), has = x => !slot || (x && x.fields.some(z => z[0].startsWith(slot[0])));
+      if (!has(s)) continue; // recons only compared between scanners that have them
+      const pv = pk.filter(c => has(c.series[si])).map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
+      if (!pv.length) continue;
       const maj = ref ? pv[0] : majorityValue(pv); const mx = mine.get(f), mv = mx ? mx[1] : '';
       if (maj === null || mv === maj) continue;
       const px = pk.map(c => c.series[si] && c.series[si].fields.find(y => y[0] === f)).find(x => x && x[1] === maj);
