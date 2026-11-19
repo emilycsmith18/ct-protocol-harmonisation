@@ -14,6 +14,7 @@ These are the current behaviours that should not be changed accidentally. They a
 
 - Paediatric protocols are included.
 - Trauma protocols are excluded by default.
+- Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
 - Optional toggles add scouts, S&V, SureStart/S&S, injector details, reconstruction details and workflow defaults.

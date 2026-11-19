@@ -43,6 +43,7 @@
     <div class="optgroup"><span class="lab">Protocols</span>
       <label class="tog" title="Child tab protocols, plus paediatric SureExposure and SureIQ presets. Untick to leave paediatrics out everywhere."><input type="checkbox" id="optChild"><span>Paediatric <i class="n" id="nChild"></i></span></label>
       <label class="tog" title="Trauma tab protocols, plus any with Trauma or Bastion in the name"><input type="checkbox" id="optTrauma"><span>Trauma <i class="n" id="nTrauma"></i></span></label>
+      <label class="tog" title="Protocols with Subtraction in the name. Untick to leave them out."><input type="checkbox" id="optSubtraction"><span>Subtraction <i class="n" id="nSubtraction"></i></span></label>
       <label class="tog" title="Names containing QA, phantom, calibration, research, service, test or backup"><input type="checkbox" id="optNonClin"><span>QA / non-clinical <i class="n" id="nNonClin"></i></span></label>
     </div>
     <div class="optgroup"><span class="lab">Series</span>
@@ -68,6 +69,7 @@
         <dl>
           <dt>Paediatric</dt><dd>On by default. Untick to leave out every protocol in the Child tab, Child SureExposure presets, and SureIQ presets with paediatric in their name, from the agreement figures, review lists and tables.</dd>
           <dt>Trauma</dt><dd>Protocols in the Trauma patient-type tab, and any protocol with &ldquo;Trauma&rdquo; or &ldquo;Bastion&rdquo; in its name. The number shows how many protocols this would add.</dd>
+          <dt>Subtraction</dt><dd>On by default. Untick to leave out any protocol with &ldquo;Subtraction&rdquo; in its name. The number shows how many protocols this matches.</dd>
           <dt>QA / non-clinical</dt><dd>Protocols whose names contain QA, phantom, calibration, research, service, test or backup.</dd>
           <dt>Scouts</dt><dd>Scanogram kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA scout rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
           <dt>S&amp;V</dt><dd>SandV series: kV, mA, collimation, pitch and rotation.</dd>
