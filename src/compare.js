@@ -18,12 +18,10 @@ const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Threshold St
 const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
   includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'] };
 const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat());
-const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC',
-  'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'];
+const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
-const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], semar: ['SEMAR'], artefact: ['BHC', 'OSR'], slices: ['Slice interval (mm)'],
-  special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'] };
+const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], artefact: ['SEMAR', 'BHC', 'OSR'], slices: ['Slice interval (mm)'] };
 const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); return g.length ? s : null; };
 const SCANO_CORE = ['kV', 'mA'];
 
@@ -98,6 +96,7 @@ function buildProtocols(exp, o) {
         add('Rotation time (s)', s.params['Rotation time (s)']);
         if (SCOUT_EXTRA[type]) for (const k of SCOUT_EXTRA[type]) add(k, s.params[k]);
         for (const [opt, keys] of Object.entries(SCAN_OPTS)) if (o[opt]) for (const k of keys) if (k in s.params) add(k, s.params[k]);
+        if ((o.reconGroups || []).includes('slices') && !NON_DIAG.has(type)) add('Reformats (MultiView)', mvText(s.multiview));
       }
       let reconsOut = null;
       if (RK && type !== 'Scanogram') {
@@ -123,6 +122,19 @@ function buildProtocols(exp, o) {
   return { protos, excluded };
 }
 
+/* MultiView reformats on a series, as one comparable value. Export columns: name, then thickness and interval for Axial,
+   Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Order and MultiView numbering are ignored. */
+function mvText(rows) {
+  const planes = [['Axial', 1], ['Coronal', 3], ['Sagittal', 5]];
+  const one = v => {
+    const mm = x => cv(x).replace(/\s*mm$/, '');
+    const p = planes.filter(([, i]) => cv(v[i]) && cv(v[i]) !== '***').map(([n, i]) => `${n} ${mm(v[i])}/${mm(v[i + 1])} mm`);
+    const render = cv(v[8]) === 'ON' ? ' MIP' : cv(v[9]) === 'ON' ? ' MinIP' : '';
+    return p.length ? p.join(', ') + render : '';
+  };
+  const out = [...new Set((rows || []).map(one).filter(Boolean))].sort();
+  return out.length ? out.join('; ') : 'None';
+}
 /* A recon's SureIQ is compared by what the preset does, not what it's called: scanners name the same preset differently
    (e.g. 'AiCE Body' vs 'Body Volume AiCE'). Field = ['SUREIQ', settings key, name shown]. Names are handled in the SureIQ section. */
 const IQ_SET = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'BHC']; // Filter (UE0) deliberately ignored
@@ -156,6 +168,38 @@ function aecPresets(exp) {
   return m;
 }
 
+/* The agreement figures and matrix states only count settings that can reach a review list under the current options:
+   monitoring scans count kV and mA only (not their recons); the recon count is ignored; recons count where they would be paired (with the
+   slice toggle on, recon sets on at least half the scanners with that series, and a missing one counts as a difference;
+   with it off, only recon sets every scanner with that series has). */
+const MONITOR_T = new Set(['SureStart', 'SandV', 'SandS']);
+function acqSigs(r, o) {
+  const present = r.cells.filter(Boolean);
+  const slices = (o.reconGroups || []).includes('slices');
+  const listed = new Set(RECON_LISTED);
+  const rkey = rc => { const m = new Map(rc.fields); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
+  const keep = [];
+  const nSi = Math.max(0, ...present.map(c => c.series.length));
+  for (let si = 0; si < nSi; si++) {
+    const withS = present.filter(c => c.series[si] && c.series[si].recons);
+    const n = new Map();
+    withS.forEach(c => new Set(c.series[si].recons.map(rkey)).forEach(k => n.set(k, (n.get(k) || 0) + 1)));
+    keep[si] = new Set([...n].filter(([, v]) => (slices ? v * 2 >= withS.length : v === withS.length)).map(([k]) => k));
+  }
+  for (const c of present) {
+    c.sig = JSON.stringify(c.series.map((s, si) => {
+      const f = s.fields.filter(([k, v]) => v !== '' && !/^R\d+ /.test(k) && k !== 'Recons (n)' && (!MONITOR_T.has(s.type) || k === 'type' || k === 'kV' || k === 'AEC / mA')).map(([k, v]) => [k, v]);
+      if (s.recons && !MONITOR_T.has(s.type)) {
+        const recs = s.recons.filter(rc => keep[si].has(rkey(rc)))
+          .map(rc => [rkey(rc), rc.fields.filter(([k, v]) => v !== '' && listed.has(k)).map(([k, v]) => [k, v])])
+          .map(x => JSON.stringify(x));
+        if (slices) f.push(['recon sets', [...keep[si]].filter(k => s.recons.some(rc => rkey(rc) === k)).sort().join(',')]);
+        f.push(['recons', [...new Set(recs)].sort()]); // how many copies of a recon there are is not listed
+      }
+      return f;
+    }));
+  }
+}
 /* Main comparison. exps: [{id, label, phase, ...parsed}], ref: export id or 'majority'. */
 /* Body-part order used by the EP export: Head, Neck, Chest, Abdomen, Pelvis, Leg, Other, then anything else. */
 const REGION_RANK = ['head', 'neck', 'chest', 'abdomen', 'pelvis', 'arm', 'leg', 'other'];
@@ -173,6 +217,7 @@ function compareAll(exps, o, ref) {
   });
   const refIdx = ref === 'majority' ? -1 : preps.findIndex(p => p.exp.id === ref);
   const rows = [...rowsMap.values()];
+  for (const r of rows) acqSigs(r, o);
   for (const r of rows) {
     const present = r.cells.filter(Boolean);
     const names = new Map();
@@ -333,7 +378,7 @@ function onlyReconDiff(c, present) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
-const RECON_LISTED = RECON_SIG.concat('Slice interval (mm)'); // interval is only present when the slice toggle is on
+const RECON_LISTED = RECON_SIG.concat('BHC', 'OSR', 'Slice interval (mm)'); // each only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();
@@ -486,7 +531,8 @@ function todoFor(ci, R, rules) {
       const fm = r => new Map(r.fields);
       const eqKey = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
       const shown = (r, k) => { const z = r.fields.find(q => q[0] === k); return z ? (z[2] || z[1]) : ''; };
-      const summ = r => { const m = fm(r); return [m.get('Recon type'), m.get('Slice Thickness (mm)') && m.get('Slice Thickness (mm)') + ' mm', m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
+      const mmT = v => (v && !/mm$/.test(v) ? v + ' mm' : v); // exports give thickness as '1.0 mm'
+      const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
       if (((R.opts || {}).reconGroups || []).includes('slices')) {
         // Recon sets (type + slice thickness) that at least half the scanners with this series have, but this one doesn't.
         const all = [c, ...peers.map(([x]) => x)];
@@ -496,11 +542,11 @@ function todoFor(ci, R, rules) {
         for (const [k, n] of have) {
           if (mineKeys.has(k) || n * 2 < all.length) continue;
           const [rt, th] = k.split('|');
-          const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => (m.get('Slice Thickness (mm)') || '?') + ' mm');
-          items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, th && th + ' mm'].filter(Boolean).join(' \u00b7 ')}`, mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: `${th} mm ${rt}`.trim() }); found++;
+          const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => mmT(m.get('Slice Thickness (mm)') || '?'));
+          items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`, mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: `${mmT(th)} ${rt}`.trim() }); found++;
         }
       }
-      const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_SIG.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
+      const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
       for (const mr of s.recons) {
         const ek = eqKey(mr);
         const others = [];
