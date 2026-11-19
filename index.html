@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CT Protocol Compare</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Canon Aquilion &middot; EP Export</div>
+      <h1>CT Protocol Compare</h1>
+      <p>Drop ProtocolSummary.html exports from your scanners to see how closely their User protocols agree and where they differ.</p>
+    </div>
+  </header>
+
+  <details class="panel exportsbox" id="exportsPanel" open>
+    <summary><h2 id="h-exports">Exports</h2><span class="muted" id="exportsCount"></span><button class="btn ghost small" id="clearAll" type="button" style="margin-left:auto" hidden>Clear all exports</button></summary>
+    <div class="drop" id="drop">
+      <div class="msg">
+        <strong>Drop exports or whole folders here</strong>
+        <span class="muted">Each EP Export folder contains a ProtocolSummary.html. Scanner names come from folder names; edit them below if required.</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn primary" id="pickFolder" type="button">Choose folder&hellip;</button>
+        <button class="btn" id="pickFiles" type="button">Choose files&hellip;</button>
+      </div>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+      <input type="file" id="fileInput" accept=".html,.htm" multiple hidden>
+    </div>
+    <div id="exportsTable"></div>
+  </details>
+
+  <section class="optbar" id="settingsPanel" aria-label="Comparison options" hidden>
+    <div class="optgroup"><label class="lab" for="phaseSel">Compare</label><select id="phaseSel"></select></div>
+    <div class="optgroup"><label class="lab" for="basisSel">against</label><select id="basisSel" title="What each scanner is checked against: the most common setting across scanners, or one reference scanner"></select></div>
+    <div class="optgroup"><span class="lab">Protocols</span>
+      <label class="tog" title="Child tab protocols, plus paediatric SureExposure and SureIQ presets. Untick to leave paediatrics out everywhere."><input type="checkbox" id="optChild"><span>Paediatric <i class="n" id="nChild"></i></span></label>
+      <label class="tog" title="Trauma tab protocols, plus any with Trauma or Bastion in the name"><input type="checkbox" id="optTrauma"><span>Trauma <i class="n" id="nTrauma"></i></span></label>
+      <label class="tog" title="Names containing QA, phantom, calibration, research, service, test or backup"><input type="checkbox" id="optNonClin"><span>QA / non-clinical <i class="n" id="nNonClin"></i></span></label>
+    </div>
+    <div class="optgroup"><span class="lab">Series</span>
+      <label class="tog" title="Scanogram kV and mA, matched by tube angle"><input type="checkbox" id="optScouts"><span>Scouts</span></label>
+      <label class="tog" title="SandV (shuttle and volume) series"><input type="checkbox" id="optSandV"><span>S&amp;V</span></label>
+      <label class="tog" title="SureStart monitoring and S&amp;S series"><input type="checkbox" id="optBolus"><span>SureStart / S&amp;S</span></label>
+      <label class="tog" title="Injector contrast presets: flow rate, volume, concentration, duration, ratio"><input type="checkbox" id="optContrast"><span>Injector / contrast</span></label>
+    </div>
+    <div class="optgroup"><span class="lab">Recon</span>
+      <label class="tog" title="FC kernel, SureIQ preset, recon process (AIDR / AiCE / FBP)"><input type="checkbox" id="optReconKernel"><span>Kernel / SureIQ / process</span></label>
+      <label class="tog" title="SEMAR metal artefact reduction on each recon"><input type="checkbox" id="optReconSemar"><span>SEMAR</span></label>
+      <label class="tog" title="BHC, OSR"><input type="checkbox" id="optReconArtefact"><span>BHC / OSR</span></label>
+      <label class="tog" title="Slice interval, interpolation"><input type="checkbox" id="optReconSlices"><span>Slice interval</span></label>
+      <label class="tog" title="Application type, cardiac phase, time interval, Xact+, AMC, time averaging, SURESubtraction"><input type="checkbox" id="optReconSpecial"><span>Cardiac / dynamic</span></label>
+    </div>
+    <div class="optgroup"><span class="lab">Settings</span>
+      <label class="tog" title="Ranges, direction, voice, breath-hold, timings, D-FOV"><input type="checkbox" id="optWorkflow"><span>Workflow defaults</span></label>
+      <label class="tog" title="SureIQ preset and recon SureIQ differences on the harmonisation review lists"><input type="checkbox" id="optSureIQ"><span>SureIQ on review lists</span></label>
+    </div>
+    <details class="optinfo"><summary>What&rsquo;s compared?</summary>
+      <div class="optinfo-body">
+        <p><b>Always compared:</b> User protocols only (not Default or Service). For every scanning series (helical, volume, vHP and so on): kV, mA or SureExposure preset (resolved to its SD, XY modulation, min&ndash;max mA, reference slice and SureIQ), collimation, pitch and rotation time. SureExposure presets are always compared and listed. Ticked buttons add more; unticked ones are left out.</p>
+        <dl>
+          <dt>Paediatric</dt><dd>On by default. Untick to leave out every protocol in the Child tab, Child SureExposure presets, and SureIQ presets with paediatric in their name, from the agreement figures, review lists and tables.</dd>
+          <dt>Trauma</dt><dd>Protocols in the Trauma patient-type tab, and any protocol with &ldquo;Trauma&rdquo; or &ldquo;Bastion&rdquo; in its name. The number shows how many protocols this would add.</dd>
+          <dt>QA / non-clinical</dt><dd>Protocols whose names contain QA, phantom, calibration, research, service, test or backup.</dd>
+          <dt>Scouts</dt><dd>Scanogram kV and mA, matched by tube angle in scan order. A difference only in order becomes one &ldquo;swap order&rdquo; task. <em>The 10&nbsp;mA scout rule (extremities, adult hand/forearm, adult lower leg angio, paediatric head) applies even when this is off.</em></dd>
+          <dt>S&amp;V</dt><dd>SandV series: kV, mA, collimation, pitch and rotation.</dd>
+          <dt>SureStart / S&amp;S</dt><dd>SureStart monitoring and S&amp;S series: kV, mA, collimation, pitch, rotation, plus SureStart mode, interval and trigger thresholds. On the review lists only kV and mA differences are listed for these.</dd>
+          <dt>Injector / contrast</dt><dd>The injector contrast preset linked to each protocol: preset name, phase, flow rate, volume, concentration, duration, ratio and formula.</dd>
+          <dt>Recon (any)</dt><dd>Each recon is matched by its type and slice thickness, which are always shown once any recon button is on. Where a scanner has more than one recon of the same type and thickness, the one with the closest kernel, SureIQ and recon process is used, whichever buttons are on. Order doesn&rsquo;t matter and extra recons are ignored.</dd>
+          <dt>Kernel / SureIQ / process</dt><dd>FC kernel, SureIQ preset and recon process (AIDR 3D, AiCE, FBP). These go on the review lists.</dd>
+          <dt>SEMAR</dt><dd>SEMAR on or off for each recon. Differences go on the review lists.</dd>
+          <dt>BHC / OSR</dt><dd>BHC and OSR. Shown in the comparison only.</dd>
+          <dt>Slice interval</dt><dd>Slice interval and interpolation. Shown in the comparison only.</dd>
+          <dt>Cardiac / dynamic</dt><dd>Application type, cardiac phase, time interval, Xact+, AMC, time averaging, SURESubtraction. Shown in the comparison only.</dd>
+          <dt>Workflow defaults</dt><dd>Ranges, direction, voice, breath-hold and timings, and recon D-FOV. Start/end positions, transfer and total scan time are shown but never put on a review list.</dd>
+          <dt>SureIQ on review lists</dt><dd>Only changes the harmonisation review lists. The SureIQ comparison table is always available.</dd>
+          <dt>Ignored</dt><dd>The UE0 setting (the Filter field) is never compared: not in recons, SureIQ presets or the review lists.</dd>
+        </dl>
+      </div>
+    </details>
+  </section>
+
+  <section class="panel" id="dashPanel" aria-labelledby="h-dash" hidden>
+    <div class="panel-head"><h2 id="h-dash">Agreement</h2><span class="muted" id="dashNote"></span></div>
+    <div class="dash">
+      <div class="big" id="bigFigure"></div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <details class="more" id="moreDetail"><summary>More detail</summary><div id="moreBody"></div></details>
+  </section>
+
+  <section class="panel" id="matrixPanel" aria-labelledby="h-matrix">
+    <div class="panel-head"><h2 id="h-matrix">Protocol matrix</h2></div>
+    <div id="matrixControls" hidden>
+      <div class="filters">
+        <div class="field"><label class="lab" for="fPtype">Patient type</label><select id="fPtype"></select></div>
+        <div class="field"><label class="lab" for="fRegion">Region</label><select id="fRegion"></select></div>
+        <div class="field grow"><label class="lab" for="fSearch">Search</label><input type="search" id="fSearch" placeholder="Protocol name"></div>
+        <label class="check" style="align-self:center"><input type="checkbox" id="fDiff"><span>Only differences</span></label>
+        <label class="field"><span class="lab">Sort</span><select id="fSort"><option value="body">Body part (as on scanner)</option><option value="az">A–Z</option></select></label>
+        <label class="check" style="align-self:center" title="Show each spelling of a protocol name on its own row"><input type="checkbox" id="fSplit" checked><span>Split spellings</span></label>
+        <label class="check" style="align-self:center" title="Hides protocols that are another protocol's name plus Vol / Volume and exist only on Aquilion ONE scanners"><input type="checkbox" id="fVol"><span>Hide ONE ‘Vol’ versions <span class="muted" id="fVolN"></span></span></label>
+      </div>
+      <div class="legend" style="margin-top:10px">
+        <span id="legendBasis"></span>
+        <span><i class="sw st-vol">Vol</i>Has the volume version instead</span>
+        <span><i class="sw st-na">&#183;</i>Not present</span>
+        <span><span class="flag">&#9873;</span>&nbsp;Spelt more than one way</span>
+      </div>
+    </div>
+    <div class="countline" id="countLine"></div>
+    <div id="matrix"></div>
+  </section>
+
+  <section class="panel" id="cmpPanel" aria-labelledby="h-cmp" hidden>
+    <div class="panel-head">
+      <h2 id="h-cmp">Compare protocols</h2>
+      <label class="check"><input type="checkbox" id="showAll"><span>Show every parameter</span></label>
+    </div>
+    <div class="picker">
+      <label class="lab" for="pick">Add a protocol (up to two)</label>
+      <div class="pickrow"><input type="search" id="pick" placeholder="Type a protocol name&hellip;" autocomplete="off" aria-controls="pickList"><div class="picklist" id="pickList" role="listbox" hidden></div></div>
+      <div class="chips" id="selChips"></div>
+    </div>
+    <div id="cmpBody"></div>
+  </section>
+
+  <section class="panel" id="sePanel" aria-labelledby="h-se" hidden>
+    <div class="panel-head"><h2 id="h-se">Compare SureExposure presets</h2><div class="inline"><button class="btn small" id="dlSeGrid" type="button">Download grid</button><button class="btn small" id="dlSeCsv" type="button">CSV</button><div class="seg" role="group" aria-label="View"><button type="button" id="seViewNames" aria-pressed="true">Names</button><button type="button" id="seViewSettings" aria-pressed="false">Settings</button></div></div></div>
+    <div id="seSummary"></div>
+    <div class="filters">
+      <div class="field"><label class="lab" for="sePtype">Patient type</label><select id="sePtype"></select></div>
+      <div class="field grow"><label class="lab" for="seSearch">Search</label><input type="search" id="seSearch" placeholder="Preset name"></div>
+      <label class="check" style="align-self:center"><input type="checkbox" id="seDiff"><span id="seDiffLabel">Only differences</span></label>
+    </div>
+    <div class="countline" id="seCount"></div>
+    <p class="note" id="seNote" style="margin:0">Each cell: SD &middot; XY modulation &middot; min&ndash;max mA &middot; reference thickness &middot; SureIQ target. Highlighted values differ from most scanners that have the preset. Names are matched ignoring case, spaces and punctuation.</p>
+    <div id="seBody"></div>
+  </section>
+
+  <section class="panel" id="iqPanel" aria-labelledby="h-iq" hidden>
+    <div class="panel-head"><h2 id="h-iq">Compare SureIQ presets</h2><div class="seg" role="group" aria-label="View"><button type="button" id="iqViewNames" aria-pressed="true">Names</button><button type="button" id="iqViewSettings" aria-pressed="false">Settings</button></div></div>
+    <div id="iqSummary"></div>
+    <div class="filters">
+      <div class="field"><label class="lab" for="iqGroup">Group</label><select id="iqGroup"></select></div>
+      <div class="field grow"><label class="lab" for="iqSearch">Search</label><input type="search" id="iqSearch" placeholder="Preset name"></div>
+      <label class="check" style="align-self:center"><input type="checkbox" id="iqDiff"><span id="iqDiffLabel">Only naming problems</span></label>
+    </div>
+    <div class="countline" id="iqCount"></div>
+    <p class="note" id="iqNote" style="margin:0" hidden>Each cell: kernel (FC) &middot; recon process &middot; Boost3D &middot; OSR &middot; filter &middot; BHC, then window settings. Highlighted values differ from most scanners that have the preset.</p>
+    <div id="iqBody" class="pbody"></div>
+  </section>
+
+  <section class="panel" id="todoPanel" aria-labelledby="h-todo" hidden>
+    <div class="panel-head">
+      <h2 id="h-todo">Harmonisation review list</h2>
+      <div class="inline">
+        <label class="lab" for="todoSel">Scanner</label><select id="todoSel"></select>
+        <button class="btn small primary" id="dlTodo" type="button">Download checklist</button>
+        <button class="btn small" id="dlCsv" type="button">CSV</button>
+        <button class="btn small" id="copyTodo" type="button">Copy list</button>
+      </div>
+    </div>
+    <p class="note" style="margin:0"><span id="todoIntro">Everything on this scanner that doesn't match what most scanners do.</span> Some differences may be intentional; review each before changing it. <span id="todoUrg">Urgent = SD more than 20% different from most scanners.</span></p>
+    <details class="more" id="rulesBox"><summary>Manual rules <span class="muted" id="rulesCount"></span></summary>
+      <p class="note" style="margin:0 0 8px">Rules you set here replace the comparison target on the review lists: a setting can be required to have a fixed value, or allowed to differ. Names match if they contain any of the comma-separated words, in the protocol name or its category. Agreement figures are not changed. Rules are saved in this browser.</p>
+      <ul id="rulesList" class="rules"></ul>
+      <div class="ruleform" id="ruleForm">
+        <label><span class="lab">Applies to</span><select id="rOn"><option value="preset">SureExposure presets</option><option value="series">Protocol series</option><option value="scout">Protocol scouts</option></select></label>
+        <label class="grow"><span class="lab">Name or category contains</span><input type="text" id="rMatch" placeholder="e.g. ECG Cardiac Standard, or extremity, hand"></label>
+        <label><span class="lab">Patient</span><select id="rPtype"><option value="">Adult and child</option><option value="Adult">Adult</option><option value="Child">Child</option></select></label>
+        <label><span class="lab">Setting</span><select id="rSetting"></select></label>
+        <label><span class="lab">Must be</span><input type="text" id="rValue" placeholder="e.g. 43" size="8"></label>
+        <label class="tog chk"><input type="checkbox" id="rAllow"><span>Any value allowed</span></label>
+        <label><span class="lab">Scanner</span><select id="rScanner"></select></label>
+        <label class="grow"><span class="lab">Note (optional)</span><input type="text" id="rNote" placeholder="e.g. agreed at protocol group"></label>
+        <button class="btn small primary" id="rAdd" type="button">Add rule</button>
+      </div>
+      <p class="note" id="rPreview" style="margin:6px 0 0"></p>
+    </details>
+    <div id="todoBody"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script type="module" src="/src/app.js"></script>
+</body>
+</html>

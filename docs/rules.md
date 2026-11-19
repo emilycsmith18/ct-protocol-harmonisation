@@ -1,0 +1,75 @@
+# Comparison rules
+
+These are the current behaviours that should not be changed accidentally. They are product behaviour, not universal clinical guidance.
+
+## Input and scope
+
+- Reads Canon Aquilion EP Export `ProtocolSummary.html` files in the browser.
+- Compares **User** protocols; factory Default and Service trees are excluded.
+- Scanner labels are inferred from folder names because the export itself does not contain a reliable scanner name; users can correct them.
+- Current tested scope is Aquilion Prime SP and Aquilion ONE 320, software V10.x.
+- Real exports remain on the user's device and are not uploaded by the app.
+
+## Default filtering
+
+- Paediatric protocols are included.
+- Trauma protocols are excluded by default.
+- QA/non-clinical protocols are excluded by default.
+- Protocols with no diagnostic series are excluded.
+- Optional toggles add scouts, S&V, SureStart/S&S, injector details, reconstruction details and workflow defaults.
+
+## Matching
+
+- Protocol matching is based on patient type + a normalised protocol name.
+- Normalisation ignores case, spacing and most punctuation, but does **not** guess that differently named protocols are renames of one another.
+- Repeated protocol names are matched in occurrence order.
+- Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings.
+- Scout series are matched by tube angle.
+
+## Comparison basis
+
+The default basis is **majority of scanners**.
+
+- A protocol is common when present on at least half the included scanners.
+- A setting has a majority only when there is a strict mode; ties are shown as **Needs a decision**.
+- Reference-scanner mode is also available when a deliberate master is required.
+- The headline agreement figure is pairwise scanner-to-scanner identical acquisition and is independent of the selected comparison basis.
+
+## Core acquisition fields
+
+Diagnostic series always compare:
+
+- series type
+- kV
+- mA / SureExposure behaviour
+- collimation
+- pitch
+- rotation time
+
+SureExposure and SureIQ presets are compared separately as well as being resolved where needed for protocol comparison.
+
+## Harmonisation review priorities
+
+- **Urgent:** only an SD/noise-target difference greater than 20% from the target.
+- **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type and preset setting differences.
+- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction differences, scout tasks, workflow differences and different preset names with equivalent settings.
+
+Exactly 20% is currently not treated as Urgent.
+
+## Manual rules
+
+Manual rules allow local standards or accepted differences to override majority behaviour without hard-coding those choices into the product.
+
+Rules can target:
+
+- SureExposure presets
+- protocol series
+- protocol scouts
+
+They can require a particular value or explicitly allow any value. Rules are stored in the user's browser and do not change the headline agreement figures.
+
+## Guardrails for changes
+
+- Do not turn a local preference into a universal clinical rule.
+- Fix underlying matching/comparison logic rather than special-casing a reported scanner or protocol.
+- Changes to parsing, matching, majority logic or priority tiers need stronger checking than ordinary UI changes.
