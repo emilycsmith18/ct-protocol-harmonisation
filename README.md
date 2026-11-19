@@ -44,7 +44,7 @@ For diagnostic acquisition series the core comparison includes:
 - pitch;
 - rotation time.
 
-Optional comparison controls can add scan projection radiographs (SPRs), SureStart/S&S, injector information, scan timing/delays, scan direction, CFOV, reconstruction settings and image transfer. SureExposure and SureIQ presets also have dedicated comparison views.
+Optional comparison controls can add scan projection radiographs (SPRs), SureStart/S&S, injector information, scan timing/delays, scan direction, CFOV and reconstruction settings. SureExposure and SureIQ presets also have dedicated comparison views.
 
 Protocol names are normalised for case, spacing and most punctuation, but the application does **not** guess that differently named protocols are renames of one another.
 
@@ -58,7 +58,7 @@ Current priority tiers are:
 
 - **Urgent** — SD/noise-target differences greater than 20% from the target.
 - **Important** — other acquisition or dose-relevant differences, including kV, mA/AEC behaviour, preset changes, collimation, pitch, rotation and series structure/type.
-- **Tidy-up** — naming/spelling differences, missing or uncommon protocols, reconstruction differences, SPRs and image transfer differences.
+- **Tidy-up** — naming/spelling differences, missing or uncommon protocols, reconstruction differences and SPRs.
 
 These priorities are product behaviour intended to support review, not a substitute for clinical judgement.
 

@@ -19,11 +19,11 @@ const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Ti
   includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'] };
 const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat());
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC',
-  'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval', 'Transfer'];
+  'Application Type', 'Xact+', 'Interp', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
 const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], semar: ['SEMAR'], artefact: ['BHC', 'OSR'], slices: ['Slice interval (mm)', 'Interp'],
-  special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'], transfer: ['Transfer'] };
+  special: ['Application Type', 'Xact+', 'AMC', 'Time Averaging', 'SURESubtraction', 'Cardiac Phase', 'Time Interval'] };
 const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); return g.length ? s : null; };
 const SCANO_CORE = ['kV', 'mA'];
 
@@ -293,7 +293,6 @@ function fieldTier(f) {
   if (/^R\d+ /.test(f) && base === 'SUREIQ') return 'urgent';
   if (/^R\d+ /.test(f) && base === 'Slice Thickness (mm)') return 'important';
   if (URGENT_RE.test(f) && !/^R\d+ /.test(f)) return 'urgent';
-  if (/^R\d+ /.test(f) && base === 'Transfer') return 'tidy';
   return 'important';
 }
 const TIER_ORDER = { urgent: 0, important: 1, tidy: 2 };
@@ -334,7 +333,6 @@ function onlyReconDiff(c, present) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
-const RECON_TODO = RECON_SIG.concat('Transfer'); // Transfer (where images are sent) is only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();
@@ -499,7 +497,7 @@ function todoFor(ci, R, rules) {
         });
         if (!others.length) continue;
         const mm = fm(mr);
-        for (const k of RECON_TODO) {
+        for (const k of RECON_SIG) {
           const mine = mm.get(k) || '';
           const vals = [mine, ...others.map(([r]) => fm(r).get(k) || '')];
           if (vals.every(v => v === mine)) continue;
