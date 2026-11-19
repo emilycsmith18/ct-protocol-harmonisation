@@ -771,4 +771,26 @@ function todoVsRef(ci, R, rules, o) {
   return items;
 }
 
-export { regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
+/* Line up one series' recons across scanners by what they are (type + slice thickness, then the closest settings), not by
+   console order, for side-by-side display. Returns each series with its recon fields renumbered to the shared slots. */
+function alignRecons(list) {
+  const fm = r => new Map(r.fields);
+  const ek = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
+  const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
+  const slots = [];
+  list.forEach((s, j) => s && s.recons && s.recons.forEach(r => {
+    let best = null, bs = -1;
+    for (const sl of slots) if (sl.ek === ek(r) && !sl.by.has(j)) { const sc = score(sl.rep, r); if (sc > bs) { bs = sc; best = sl; } }
+    if (!best) slots.push(best = { ek: ek(r), rep: r, by: new Map() });
+    best.by.set(j, r);
+  }));
+  slots.sort((a, b) => (a.rep.sortKey < b.rep.sortKey ? -1 : a.rep.sortKey > b.rep.sortKey ? 1 : 0));
+  return list.map((s, j) => {
+    if (!s || !s.recons) return s;
+    const f = s.fields.filter(x => !/^R\d+ /.test(x[0]));
+    slots.forEach((sl, n) => { const r = sl.by.get(j); if (r) r.fields.forEach(([k, ...v]) => f.push(['R' + (n + 1) + ' ' + k, ...v])); });
+    return { ...s, fields: f };
+  });
+}
+
+export { alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
