@@ -12,10 +12,10 @@ Unless Em explicitly asks for something different:
 4. Run `npm run check`.
 5. For UI/interaction changes, check the affected behaviour in the local Vite app when practical.
 6. Commit with a concise message and push `main`.
-7. Push `main`; on this Mac the local post-push automation updates the hosted CasaOS copy.
-8. Confirm the push/deployment result from the command output, then tell Em what changed and what was checked.
+7. Push `main`. On the home Mac mini, a background deployment watcher detects the new GitHub `main` commit and updates the hosted CasaOS copy automatically.
+8. Do not ask Em to perform deployment steps. Tell her what changed and what was checked; if the hosted copy does not update, investigate the local deployment watcher.
 
-Do not make Em perform Git or deployment steps manually. On the home Mac mini, pushing `main` triggers local deployment automation outside the repository which updates the CasaOS-hosted copy at https://ct.digitalhm.uk/. If that automation fails, investigate and report it rather than asking Em to deploy manually.
+Do not make Em perform Git or deployment steps manually. On the home Mac mini, a local background watcher outside the repository monitors GitHub `main` and updates the CasaOS-hosted copy at https://ct.digitalhm.uk/. If that automation fails, investigate and report it rather than asking Em to deploy manually.
 
 ## Architecture
 
