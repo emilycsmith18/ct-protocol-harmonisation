@@ -26,7 +26,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Normalisation ignores case, spacing and most punctuation, but does **not** guess that differently named protocols are renames of one another.
 - Repeated protocol names are matched in occurrence order.
 - Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings.
-- With the slice thickness / interval toggle on, a recon set (type + thickness) present on at least half the scanners that have that series, but missing on a scanner, is listed for that scanner as a Tidy-up item, and slice interval differences are listed too. MultiView reformats are compared per series as the set of distinct reformats (plane, thickness/interval, MIP/MinIP rendering); their order and numbering are ignored.
+- With the slice thickness / interval toggle on, a recon set (type + thickness) present on at least half the scanners that have that series, but missing on a scanner, is listed for that scanner as a Tidy-up item, and slice interval differences are listed too. MultiView reformats are compared per series as the set of distinct reformats (plane and thickness/interval); MIP/MinIP rendering, order and numbering are ignored.
 - When duplicate recons share a type and thickness, each one is paired with the closest match on every compared recon setting.
 - SPR (scout) series are matched by tube angle.
 

@@ -123,14 +123,14 @@ function buildProtocols(exp, o) {
 }
 
 /* MultiView reformats on a series, as one comparable value. Export columns: name, then thickness and interval for Axial,
-   Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Order and MultiView numbering are ignored. */
+   Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Only the planes and their thickness / interval
+   are compared: rendering (MIP / MinIP), order and MultiView numbering are ignored. */
 function mvText(rows) {
   const planes = [['Axial', 1], ['Coronal', 3], ['Sagittal', 5]];
   const one = v => {
     const mm = x => cv(x).replace(/\s*mm$/, '');
     const p = planes.filter(([, i]) => cv(v[i]) && cv(v[i]) !== '***').map(([n, i]) => `${n} ${mm(v[i])}/${mm(v[i + 1])} mm`);
-    const render = cv(v[8]) === 'ON' ? ' MIP' : cv(v[9]) === 'ON' ? ' MinIP' : '';
-    return p.length ? p.join(', ') + render : '';
+    return p.join(', ');
   };
   const out = [...new Set((rows || []).map(one).filter(Boolean))].sort();
   return out.length ? out.join('; ') : 'None';
