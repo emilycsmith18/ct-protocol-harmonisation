@@ -39,6 +39,8 @@ header.top .brand { flex: 1 1 420px; min-width: 0; }
 header.top h1 { font-size: 1.85rem; line-height: 1.1; }
 header.top .tagline { margin: 6px 0 0; max-width: 100ch; font-size: 1rem; color: var(--ink); }
 header.top .byline { margin: 6px 0 0; font-size: 0.82rem; color: var(--muted); }
+header.top .themebtn:hover { color: var(--ink); }
+header.top .side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 header.top .supports { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; background: var(--surface); }
 header.top .supports .lab { font: 500 0.66rem/1 var(--f-body); text-transform: uppercase; letter-spacing: 0.09em; }
 .local { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--muted); border: 1px solid var(--line); padding: 4px 10px; border-radius: 999px; background: var(--surface); }
