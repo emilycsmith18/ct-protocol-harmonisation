@@ -212,7 +212,7 @@ function compareAll(exps, o, ref, noPairwise) {
   // A protocol differs when its review list would have something on it (names, missing / uncommon protocols aside; manual
   // rules are not applied). Majority: against all scanners; reference: against the reference counted twice (as todoVsRef);
   // pairwise: each pair of scanners compared on their own, both ways.
-  const sub = idxs => ({ preps: idxs.map(i => preps[i]), opts: o, refIdx: -1,
+  const sub = (idxs, pair) => ({ preps: idxs.map(i => preps[i]), opts: o, refIdx: -1, pair: pair ? { rows: new Map(rows.map(r => [r.rowKey, r.cells])), refIdx } : null,
     rows: rows.map(r => ({ ...r, cells: idxs.map(i => r.cells[i]), states: idxs.map(i => (r.cells[i] ? 'diff' : 'na')) })) });
   const settle = (r, i, kinds) => { if (r.states[i] === 'diff') r.states[i] = !kinds ? 'same' : kinds.every(k => k === 'Needs a decision') ? 'split' : 'diff'; };
   if (refIdx >= 0) {
@@ -229,7 +229,7 @@ function compareAll(exps, o, ref, noPairwise) {
   // pairwise scanner-to-scanner identical acquisition (first occurrence only)
   let pairN = 0, pairSame = 0, pairStruct = 0;
   if (!noPairwise) for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
-    const S2 = sub([i, j]), di = rowDiffs(S2, 0), dj = rowDiffs(S2, 1);
+    const S2 = sub([i, j], true), di = rowDiffs(S2, 0), dj = rowDiffs(S2, 1);
     for (const r of rows) {
       const a = r.cells[i], b = r.cells[j];
       if (r.occ !== 1 || !a || !b) continue;
@@ -517,12 +517,17 @@ function todoFor(ci, R, rules, probe) {
       const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
       if (((R.opts || {}).reconGroups || []).includes('slices')) {
         // Recon sets (type + slice thickness) that at least half the scanners with this series have, but this one doesn't.
+        // Comparing two scanners directly, the sets that count are the ones most of all the scanners with this series
+        // have (or the reference has, in reference mode), so an extra recon on one of the pair isn't a difference.
         const all = [c, ...peers.map(([x]) => x)];
+        const withS = x => x && x.series[si] && x.series[si].recons;
+        const pc = R.pair && (R.pair.rows.get(r.rowKey) || []);
+        const pool = !pc ? all : R.pair.refIdx >= 0 ? [pc[R.pair.refIdx]].filter(withS) : pc.filter(withS);
         const have = new Map();
-        all.forEach(x => new Set(x.series[si].recons.map(eqKey)).forEach(k => have.set(k, (have.get(k) || 0) + 1)));
+        pool.forEach(x => new Set(x.series[si].recons.map(eqKey)).forEach(k => have.set(k, (have.get(k) || 0) + 1)));
         const mineKeys = new Set(s.recons.map(eqKey));
         for (const [k, n] of have) {
-          if (mineKeys.has(k) || n * 2 < all.length) continue;
+          if (mineKeys.has(k) || n * 2 < pool.length || !peers.some(([x]) => x.series[si].recons.some(q => eqKey(q) === k))) continue;
           const [rt, th] = k.split('|');
           const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => mmT(m.get('Slice Thickness (mm)') || '?'));
           items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`, mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: `${mmT(th)} ${rt}`.trim() }); found++;
