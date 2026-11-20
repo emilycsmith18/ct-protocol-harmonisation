@@ -307,14 +307,6 @@ const basisName = () => refLabel() || 'most scanners';
 function changed() { saveSettings(); renderAll(); }
 
 /* ---------- dashboard ---------- */
-/* What the agreement figures cover under the current toggles, e.g. 'acquisition, SPR and reconstruction settings'. */
-function comparedSettings() {
-  const s = S.settings;
-  const parts = ['acquisition', s.includeScouts && 'SPR', s.includeBolus && 'monitoring scan', s.includeContrast && 'injector',
-    s.includeTiming && 'timing', s.includeDirection && 'scan direction', s.includeCFOV && 'CFOV',
-    RG.some(([id]) => s['recon' + id]) && 'reconstruction'].filter(Boolean);
-  return (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]) + ' settings';
-}
 function renderDash() {
   const R = S.result;
   const show = R && R.preps.length >= 2;
@@ -323,8 +315,8 @@ function renderDash() {
   const ph = effPhase();
   const F = S.focus, fl = focusOn() ? R.preps[F].exp.label : '';
   $('dashNote').textContent = focusOn() ? `${fl} against the majority of ${R.preps.length} scanners` : `${R.preps.length} scanners${ph && ph !== '*' ? ' · ' + ph : ''}`;
-  $('bigFigure').innerHTML = focusOn() ? `<b>${fmt(R.summary[F].pctSame, 0)}%</b><span>of ${esc(fl)}'s protocols that most scanners also have match the majority's ${comparedSettings()}.</span>`
-    : `<b>${fmt(R.pairwise.pct, 0)}%</b><span>of protocols shared between scanners have identical ${comparedSettings()}.</span>`;
+  $('bigFigure').innerHTML = focusOn() ? `<b>${fmt(R.summary[F].pctSame, 0)}%</b><span>of ${esc(fl)}'s protocols that most scanners also have match the majority's selected settings.</span>`
+    : `<b>${fmt(R.pairwise.pct, 0)}%</b><span>of protocols shared between scanners have identical selected settings.</span>`;
   const order = R.summary.map((s, i) => ({ s, i, t: S.todos[i] })).filter(({ i }) => vis().includes(i)).sort((a, b) => (b.s.pctSame ?? -1) - (a.s.pctSame ?? -1));
   $('bars').innerHTML = `<div class="barrow axis"><span>Scanner</span><span>Protocols matching ${refLabel() ? esc(refLabel()) : 'the majority'}</span><span></span><span></span></div>` + order.map(({ s, i, t }) => {
     const u = t.filter(x => x.tier === 'urgent').length;
@@ -1250,3 +1242,13 @@ function renderAll() {
 })();
 window.__ctpc = S;
 })();
+
+/* ---------- light / dark theme ---------- */
+{
+  const btn = document.getElementById('themeBtn'), root = document.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
+  const cur = () => root.dataset.theme || (mq.matches ? 'dark' : 'light');
+  const label = () => { const d = cur() === 'dark'; btn.textContent = d ? '\u2600 Light mode' : '\u263e Dark mode'; btn.setAttribute('aria-label', d ? 'Switch to light mode' : 'Switch to dark mode'); };
+  btn.onclick = () => { const t = cur() === 'dark' ? 'light' : 'dark'; root.dataset.theme = t; try { localStorage.setItem('ct-theme', t); } catch (e) { /* ignore */ } label(); };
+  mq.addEventListener('change', label);
+  label();
+}

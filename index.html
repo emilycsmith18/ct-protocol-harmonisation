@@ -5,6 +5,8 @@
 <title>CT Protocol Compare</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow, noarchive">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<script>try { var t = localStorage.getItem('ct-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -15,10 +17,13 @@
   <header class="top">
     <div class="brand">
       <h1>CT Protocol Compare</h1>
-      <p class="tagline">See how closely your scanners' CT protocols agree, where they differ, and what to change to harmonise them.</p>
+      <p class="tagline">Add scanner exports to view, compare and harmonise</p>
       <p class="byline">Created by Emily Smith</p>
     </div>
-    <div class="supports" title="Scanner exports this version can read"><span class="lab">Supports</span> Canon Aquilion &middot; EP Export</div>
+    <div class="side">
+      <button class="btn ghost small themebtn" id="themeBtn" type="button"></button>
+      <div class="supports" title="Scanner exports this version can read"><span class="lab">Supports</span> Canon Aquilion &middot; EP Export</div>
+    </div>
   </header>
 
   <details class="panel exportsbox" id="exportsPanel" open>
