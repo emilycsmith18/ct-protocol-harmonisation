@@ -4,6 +4,8 @@ import {
   diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
   cv, fv, isDecub, pkey, scanoView
 } from './compare.js';
+// Bundled into the page (not a separate file) so work web filters that intercept script files can't block parsing.
+import ParserWorker from './parser.worker.js?worker&inline';
 
 (() => {
 'use strict';
@@ -56,7 +58,7 @@ const workers = []; const queue = []; const pending = new Map(); let jidSeq = 0;
 function getWorker() {
   let w = workers.find(x => !x.busy);
   if (!w && workers.length < POOL) {
-    w = { busy: false, w: new Worker(new URL('./parser.worker.js', import.meta.url), { type: 'module' }) };
+    w = { busy: false, w: new ParserWorker() };
     w.w.onmessage = e => { w.busy = false; const cb = pending.get(e.data.jid); pending.delete(e.data.jid); cb && cb(e.data); pump(); };
     w.w.onerror = e => { w.busy = false; for (const [jid, cb] of pending) if (cb.w === w) { pending.delete(jid); cb({ ok: false, error: e.message || 'Parser crashed' }); } pump(); };
     workers.push(w);

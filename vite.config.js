@@ -1,8 +1,22 @@
-// Vite marks the built script and stylesheet `crossorigin`. They are same-origin and don't need it, and some
-// corporate/NHS web proxies make the browser refuse crossorigin requests, leaving the page unstyled and inert.
-export default {
-  plugins: [{
-    name: 'no-crossorigin-on-own-assets',
-    transformIndexHtml: { order: 'post', handler: html => html.replace(/ crossorigin((?:\s+(?:src|href)="\/assets\/))/g, '$1') },
-  }],
+// Build everything into index.html: the app script, stylesheet and parser worker are inlined rather than served as
+// separate files. Some work web filters (e.g. Zscaler) let the page through but intercept its script and CSS files,
+// leaving it unstyled and inert. The code is identical either way; only the packaging differs.
+const inlineIntoHtml = {
+  name: 'inline-into-html',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const html = bundle['index.html'];
+    if (!html) return;
+    let src = String(html.source);
+    for (const [name, f] of Object.entries(bundle)) {
+      const ref = new RegExp(`<(script|link)[^>]*(?:src|href)="/${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>(?:</script>)?`);
+      if (!ref.test(src)) continue;
+      if (name.endsWith('.css')) src = src.replace(ref, () => `<style>${f.source}</style>`);
+      else if (f.type === 'chunk' && f.isEntry) src = src.replace(ref, () => `<script type="module">${f.code.replace(/<\/script/gi, '<\\/script')}</script>`);
+      else continue;
+      delete bundle[name];
+    }
+    html.source = src;
+  },
 };
+export default { plugins: [inlineIntoHtml], build: { assetsInlineLimit: 0, modulePreload: false } };
