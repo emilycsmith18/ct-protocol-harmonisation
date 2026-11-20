@@ -183,6 +183,7 @@ details.exportsbox:not([open]) { gap: 0; }
 @media (max-width: 760px) { .dash { grid-template-columns: minmax(0, 1fr); } }
 .big b { display: block; font: 600 3.4rem/1 var(--f-display); font-variant-numeric: tabular-nums; color: var(--accent); }
 .big span { display: block; margin-top: 6px; color: var(--muted); max-width: 32ch; }
+.big .core { display: block; margin-top: 8px; font-size: 0.78rem; color: var(--muted); max-width: 40ch; }
 .bars { display: grid; gap: 7px; }
 .barrow { display: grid; grid-template-columns: 160px minmax(0, 1fr) 52px 84px; gap: 10px; align-items: center; font-size: .88rem; }
 .barrow .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
