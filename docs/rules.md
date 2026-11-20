@@ -25,7 +25,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Protocol matching is based on patient type + a normalised protocol name.
 - Normalisation ignores case, spacing and most punctuation, but does **not** guess that differently named protocols are renames of one another.
 - Repeated protocol names are matched in occurrence order.
-- Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings.
+- Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings. The side-by-side protocol view lines recons up the same way, and compares each recon only between scanners that have it.
 - With the slice thickness / interval toggle on, a recon set (type + thickness) present on at least half the scanners that have that series, but missing on a scanner, is listed for that scanner as a Tidy-up item, and slice interval differences are listed too. MultiView reformats are compared per series as the set of distinct reformats (plane and thickness/interval); MIP/MinIP rendering, order and numbering are ignored.
 - When duplicate recons share a type and thickness, each one is paired with the closest match on every compared recon setting.
 - SPR (scout) series are matched by tube angle.
@@ -40,7 +40,7 @@ The default basis is **majority of scanners**.
 - The headline agreement figure is pairwise scanner-to-scanner identical acquisition and is independent of the selected comparison basis.
 - The agreement figures and protocol matrix are worked out by the same comparison that builds the review lists, so they only count what a review list would show under the current options (manual rules are not applied; protocol names, missing and uncommon protocols are counted separately).
   - Matrix: a protocol shows as differing on a scanner when that scanner's review list would have an item on it (or the difference is listed under its SureExposure preset), and as needing a decision when its only items are ties.
-  - Agreement: two scanners count as identical on a protocol only when comparing them directly, both ways, turns up nothing to list. With the slice thickness / interval toggle on, a recon set one of the two has and the other lacks therefore counts as a difference.
+  - Agreement: two scanners count as identical on a protocol only when comparing them directly, both ways, turns up nothing to list. With the slice thickness / interval toggle on, a recon set one of the two has and the other lacks counts as a difference only when most scanners with that series have it (or, in reference-scanner mode, the reference has it); an extra recon set is not a difference.
 
 ## Core acquisition fields
 
