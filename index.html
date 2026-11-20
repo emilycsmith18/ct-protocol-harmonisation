@@ -13,19 +13,20 @@
 <body>
 <div class="wrap">
   <header class="top">
-    <div>
-      <div class="eyebrow">Canon Aquilion &middot; EP Export</div>
+    <div class="brand">
       <h1>CT Protocol Compare</h1>
-      <p>Drop ProtocolSummary.html exports from your scanners to see how closely their User protocols agree and where they differ.</p>
+      <p class="tagline">See how closely your scanners' CT protocols agree, where they differ, and what to change to harmonise them.</p>
+      <p class="byline">Created by Emily Smith</p>
     </div>
+    <div class="supports" title="Scanner exports this version can read"><span class="lab">Supports</span> Canon Aquilion &middot; EP Export</div>
   </header>
 
   <details class="panel exportsbox" id="exportsPanel" open>
     <summary><h2 id="h-exports">Exports</h2><span class="muted" id="exportsCount"></span><button class="btn ghost small" id="clearAll" type="button" style="margin-left:auto" hidden>Clear all exports</button></summary>
     <div class="drop" id="drop">
       <div class="msg">
-        <strong>Drop exports or whole folders here</strong>
-        <span class="muted">Each EP Export folder contains a ProtocolSummary.html. Scanner names come from folder names; edit them below if required.</span>
+        <strong>Add exports or whole folders</strong>
+        <span class="muted">Drag them here or choose them. Each EP Export folder contains a ProtocolSummary.html. Scanner names come from folder names; edit them below if required.</span>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn primary" id="pickFolder" type="button">Choose folder&hellip;</button>

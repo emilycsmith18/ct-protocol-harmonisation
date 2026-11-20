@@ -97,7 +97,7 @@ function inferPhase(path) {
 /* ---------- ingest ---------- */
 async function ingest(items) {
   const files = items.filter(({ file, path }) => /\.html?$/i.test(file.name) && (/protocolsummary/i.test(file.name) || !path.includes('/')));
-  if (!files.length) { toast('No ProtocolSummary.html found in what was dropped.'); return; }
+  if (!files.length) { toast('No ProtocolSummary.html found in what was added.'); return; }
   const jobs = files.map(({ file, path }) => {
     const id = 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const x = { id, status: 'parsing', fileName: file.name, path, size: file.size, label: inferLabel(path) || '', phase: inferPhase(path), include: true };
@@ -307,6 +307,14 @@ const basisName = () => refLabel() || 'most scanners';
 function changed() { saveSettings(); renderAll(); }
 
 /* ---------- dashboard ---------- */
+/* What the agreement figures cover under the current toggles, e.g. 'acquisition, SPR and reconstruction settings'. */
+function comparedSettings() {
+  const s = S.settings;
+  const parts = ['acquisition', s.includeScouts && 'SPR', s.includeBolus && 'monitoring scan', s.includeContrast && 'injector',
+    s.includeTiming && 'timing', s.includeDirection && 'scan direction', s.includeCFOV && 'CFOV',
+    RG.some(([id]) => s['recon' + id]) && 'reconstruction'].filter(Boolean);
+  return (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0]) + ' settings';
+}
 function renderDash() {
   const R = S.result;
   const show = R && R.preps.length >= 2;
@@ -315,8 +323,8 @@ function renderDash() {
   const ph = effPhase();
   const F = S.focus, fl = focusOn() ? R.preps[F].exp.label : '';
   $('dashNote').textContent = focusOn() ? `${fl} against the majority of ${R.preps.length} scanners` : `${R.preps.length} scanners${ph && ph !== '*' ? ' · ' + ph : ''}`;
-  $('bigFigure').innerHTML = focusOn() ? `<b>${fmt(R.summary[F].pctSame, 0)}%</b><span>of ${esc(fl)}'s protocols that most scanners also have match the majority's acquisition settings.</span>`
-    : `<b>${fmt(R.pairwise.pct, 0)}%</b><span>of protocols shared between scanners have identical acquisition settings.</span>`;
+  $('bigFigure').innerHTML = focusOn() ? `<b>${fmt(R.summary[F].pctSame, 0)}%</b><span>of ${esc(fl)}'s protocols that most scanners also have match the majority's ${comparedSettings()}.</span>`
+    : `<b>${fmt(R.pairwise.pct, 0)}%</b><span>of protocols shared between scanners have identical ${comparedSettings()}.</span>`;
   const order = R.summary.map((s, i) => ({ s, i, t: S.todos[i] })).filter(({ i }) => vis().includes(i)).sort((a, b) => (b.s.pctSame ?? -1) - (a.s.pctSame ?? -1));
   $('bars').innerHTML = `<div class="barrow axis"><span>Scanner</span><span>Protocols matching ${refLabel() ? esc(refLabel()) : 'the majority'}</span><span></span><span></span></div>` + order.map(({ s, i, t }) => {
     const u = t.filter(x => x.tier === 'urgent').length;
@@ -1107,7 +1115,7 @@ function renderMatrix() {
     $('countLine').textContent = '';
     $('matrix').innerHTML = S.exports.some(x => x.status === 'parsing') ? `<div class="empty"><strong>Parsing exports…</strong><span>Large exports take a second or two each.</span></div>` :
       `<div class="empty"><strong>No exports loaded yet</strong><span>Once loaded, every User protocol (rows) is shown against every scanner (columns).</span>
-      <ol><li>On each scanner, run EP Export and copy the export folder off.</li><li>Drop the folders above, or one parent folder holding them all.</li><li>Check the scanner names; edit them below if required.</li></ol></div>`;
+      <ol><li>On each scanner, run EP Export and copy the export folder off.</li><li>Add the folders above, or one parent folder holding them all.</li><li>Check the scanner names; edit them below if required.</li></ol></div>`;
     return;
   }
   const single = R.preps.length === 1;
