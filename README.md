@@ -1,10 +1,8 @@
 # CT Protocol Compare
 
-CT Protocol Compare helps compare CT protocols across scanners, identify meaningful differences, and turn them into a practical harmonisation review list.
+CT Protocol Compare helps compare CT protocols across scanners, identify meaningful differences, and turn them into a practical harmonisation review list. At the present time it has only been tested with protocol exports from Canon CT scanners.
 
 ## Open CT Protocol Compare
-
-
 
 Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners and the comparison runs in your browser. The export files stay on your device; they are not uploaded to the server hosting the app.
 
@@ -82,13 +80,11 @@ The comparison engine also reproduced the established benchmark figures used dur
 
 Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems running V10.x software. Other vendors and other model/software generations should not be assumed equivalent without validation.
 
-## Run it yourself
+## Build it yourself
 
 The same application can be run on your own computer, or hosted on a server for access locally, across a LAN/intranet, or wherever you choose to serve it. There is no separate server-side edition.
 
-### Static web server
-
-If you already have a web server:
+Run the following Node.js commands to build the self-contained html file:
 
 ```bash
 npm ci
@@ -129,10 +125,6 @@ src/parser.worker.js   background parsing worker
 
 The application is intentionally vanilla JavaScript rather than being tied to a large frontend framework.
 
-## Self-hosting and portability
-
-
-
 ## Questions or feedback
 
-If you want to discuss the tool, its behaviour or a potential change, speak to Em or raise an issue in the repository.
+If you want to discuss the tool, its behaviour or a potential change, please raise an issue in the repository.
