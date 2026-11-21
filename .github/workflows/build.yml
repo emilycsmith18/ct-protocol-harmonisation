@@ -26,3 +26,10 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Upload built HTML
+        uses: actions/upload-artifact@v4
+        with:
+          name: index-html
+          path: dist/index.html
+          if-no-files-found: error
