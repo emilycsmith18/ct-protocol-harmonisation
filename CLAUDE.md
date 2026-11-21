@@ -12,10 +12,9 @@ Unless Em explicitly asks for something different:
 4. Run `npm run check`.
 5. For UI/interaction changes, check the affected behaviour in the local Vite app when practical.
 6. Commit with a concise message and push `main`.
-7. On the home Mac mini, a background deployment watcher detects the new GitHub `main` commit and updates the hosted CasaOS copy automatically.
-8. Do not ask Em to perform deployment steps. Tell her what changed and what was checked; if the hosted copy does not update, investigate the local deployment watcher.
+7. Do not ask Em to perform deployment steps. Tell her what changed and what was checked.
 
-Do not make Em perform Git or deployment steps manually. On the home Mac mini, a local background watcher outside the repository monitors GitHub `main` and updates the CasaOS-hosted copy at https://ct.digitalhm.uk/. If that automation fails, investigate and report it rather than asking Em to deploy manually.
+Do not make Em perform Git or deployment steps manually.
 
 If GitHub access appears to be broken, verify it before asking Em to authenticate: run `gh auth status -h github.com` and test the repository remote (for example `git ls-remote origin refs/heads/main`). Do not infer an expired login from a single failed command.
 
@@ -28,7 +27,6 @@ The current implementation is:
 - `src/compare.js` — comparison and review-list engine.
 - `src/parser.js` — Canon EP Export parser.
 - `src/parser.worker.js` — Web Worker wrapper so parsing does not block the UI.
-- `Dockerfile` — portable self-hosted build of the same `dist/` output.
 
 This is the **current baseline, not a permanent architectural rule**. The project is expected to develop and grow. If Em asks for, or a requested feature genuinely benefits from, a different frontend structure, backend, API, database, account system, shared storage, different deployment model or other architectural change, assess it on its merits and evolve the project accordingly. Do not preserve today's architecture merely because it is documented here.
 
@@ -52,7 +50,6 @@ Nothing in this file should be treated as a reason to refuse or avoid a sensible
 - `npm run dev` — local development server.
 - `npm run check` — syntax checks + production Vite build.
 - `npm run build` — create `dist/`.
-- `docker compose up -d --build` — local/self-hosted container.
 
 
 ## Documentation expectations

@@ -82,46 +82,6 @@ Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems 
 
 The same application can be run on your own computer, or hosted on a server for access locally, across a LAN/intranet, or wherever you choose to serve it. There is no separate server-side edition.
 
-### Docker Compose
-
-Clone the repository and start it:
-
-```bash
-git clone https://github.com/emilycsmith18/ct-protocol-harmonisation.git
-cd ct-protocol-harmonisation
-docker compose up -d --build
-```
-
-By default it listens on **port 8742**:
-
-```text
-http://localhost:8742/
-```
-
-To use a different port:
-
-```bash
-CT_PORT=9123 docker compose up -d --build
-```
-
-Or put the port in a `.env` file next to `compose.yaml`:
-
-```dotenv
-CT_PORT=9123
-```
-
-Then run:
-
-```bash
-docker compose up -d --build
-```
-
-Stop it with:
-
-```bash
-docker compose down
-```
-
 ### Static web server
 
 If you already have a web server:
@@ -166,8 +126,6 @@ src/parser.worker.js   background parsing worker
 The application is intentionally vanilla JavaScript rather than being tied to a large frontend framework.
 
 ## Self-hosting and portability
-
-The Docker image is a multi-stage build: Node/Vite creates the application and a small Nginx image serves the resulting static files.
 
 Nothing in the application depends on the hosted copy at `ct.digitalhm.uk`. A self-hosted instance, a locally built static copy and the hosted copy all run the same browser code and should produce the same result for the same input, options and application version.
 
