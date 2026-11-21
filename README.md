@@ -8,6 +8,10 @@ CT Protocol Compare helps compare CT protocols across scanners, identify meaning
 
 Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners and the comparison runs in your browser. The export files stay on your device; they are not uploaded to the server hosting the app.
 
+**[Download the standalone HTML file from a release →](https://github.com/dplatten/ct-protocol-harmonisation/releases)**
+
+Each release provides `ct-protocol-harmonisation.html`, a self-contained copy of the application. Download that file and open it directly in a browser; no installation or web server is required.
+
 ## What it does
 
 CT Protocol Compare is designed for protocol optimisation and harmonisation work where several scanners need to be reviewed as an estate rather than one console at a time.
@@ -91,7 +95,7 @@ npm ci
 npm run build
 ```
 
-Serve the contents of `dist/` as the web root. No Node.js process is required once the build has completed.
+The build creates `dist/ct-protocol-harmonisation.html`, a self-contained HTML file that can be downloaded or opened directly. You can also serve the contents of `dist/` as a web root. No Node.js process is required once the build has completed.
 
 ## Development
 

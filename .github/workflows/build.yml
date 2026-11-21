@@ -33,8 +33,8 @@ jobs:
       - name: Upload built HTML
         uses: actions/upload-artifact@v4
         with:
-          name: index-html
-          path: dist/index.html
+          name: ct-protocol-harmonisation-html
+          path: dist/ct-protocol-harmonisation.html
           if-no-files-found: error
 
   publish-release:
@@ -47,14 +47,14 @@ jobs:
       - name: Download built HTML
         uses: actions/download-artifact@v4
         with:
-          name: index-html
+          name: ct-protocol-harmonisation-html
           path: release-assets
 
       - name: Attach HTML to release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.release.tag_name }}
-          files: release-assets/index.html
+          files: release-assets/ct-protocol-harmonisation.html
           fail_on_unmatched_files: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
