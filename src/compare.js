@@ -11,13 +11,18 @@ const TRAUMA_NAME = /trauma|bastion/i;
 const SUBTRACTION_NAME = /subtract/i;
 const AEC_F = ['SD', 'XY-Modulation', 'Min mA', 'Max mA', 'Slice Thickness (mm)', 'SUREIQ'];
 const CORE = ['kV', 'AEC / mA', 'Collimation', 'Pitch', 'Rotation time (s)'];
-const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
+const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Intermittent Start ROI1', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
   ContrastPreset: ['Name', 'Phase', 'Flow Rate (mL/s)', 'Volume (mL)', 'Concentration (mgI/mL)', 'Duration (s)', 'Ratio', 'Formula'] };
-/* Optional per-series scan settings, each switched on by its own toggle. Scan range/positions, voice prompts, breath-hold
-   and total scan time are deliberately never compared: they are set per patient or don't change the scan. */
+/* Optional per-series scan settings, each switched on by its own toggle. Voice prompts, breath-hold and total scan time
+   are deliberately never compared: they don't change the scan, or follow from range, pitch and rotation time. Scan range
+   and positions are usually set per patient, so their toggle is off by default. */
+const POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3'];
 const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
-  includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'] };
+  includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'],
+  includeCardiac: ['ECG Mode', 'Phase', 'Heart Rate(bpm)', 'Beat', 'Time Resolution(ms)'], includePositions: POSITION_F };
 const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat());
+const SCANO_POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)'];
+const isPositionField = f => POSITION_F.some(k => f === k || f.endsWith(' ' + k));
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
@@ -85,6 +90,8 @@ function buildProtocols(exp, o) {
         for (const r of rows) {
           const v = scanoView(r['Scano angle'], isDecub(e.name));
           for (const k of SCANO_CORE) add(v + ' ' + k, r[k]);
+          if (o.includeDirection) add(v + ' Direction', r.Direction);
+          if (o.includePositions) for (const k of SCANO_POSITION_F) add(v + ' ' + k, r[k]);
         }
       } else if (type === 'ContrastPreset') {
         for (const k of SCOUT_EXTRA.ContrastPreset) add(k, s.params[k]);
@@ -298,7 +305,7 @@ const URGENT_RE = /(^|\s)(kV|mA)$|AEC \/ mA|Collimation|Pitch|Rotation time|SURE
    Important = other dose-related settings; Tidy-up = everything else. */
 const isHelical = t => /Helical|vHP/.test(t || '');
 function tierFor(f, type) {
-  if (type === 'Scanogram') return 'tidy';
+  if (type === 'Scanogram' || isPositionField(f)) return 'tidy';
   if (/(^|\s)kV$/.test(f) || f === 'AEC / mA' || f === 'mA / AEC preset') return isHelical(type) ? 'urgent' : 'important';
   if (f === 'Collimation' || f === 'Pitch' || f === 'Rotation time (s)' || f === 'type' || SCAN_OPT_FIELDS.has(f)) return NON_DIAG.has(type) ? 'tidy' : 'important';
   return 'tidy';
@@ -660,7 +667,8 @@ function todoFor(ci, R, rules, probe) {
   // ---- Scout tasks: one instruction per protocol, in scan order, by tube angle.
   {
     const byRow = new Map();
-    items.forEach((x, i) => { if (x.seriesType === 'Scanogram' && x.rowKey) { if (!byRow.has(x.rowKey)) byRow.set(x.rowKey, []); byRow.get(x.rowKey).push(i); } });
+    const merged = x => /(^|\s)(kV|mA)$|^SPR at /.test(x.param || '') || /SPR order differs/.test(x.kind || '');
+    items.forEach((x, i) => { if (x.seriesType === 'Scanogram' && x.rowKey && merged(x)) { if (!byRow.has(x.rowKey)) byRow.set(x.rowKey, []); byRow.get(x.rowKey).push(i); } });
     const drop = new Set(), add = [];
     for (const [rk, idxs] of byRow) {
       const row = R.rows.find(r => r.rowKey === rk); const c = row && row.cells[ci]; if (!c) continue;
@@ -702,17 +710,11 @@ function todoFor(ci, R, rules, probe) {
     for (let i = items.length - 1; i >= 0; i--) if (drop.has(i)) items.splice(i, 1);
     items.push(...add);
   }
-  // ---- SureStart / bolus tracking: only kV and mA issues are wanted.
+  // ---- SureStart / bolus tracking and other monitoring scans: every compared setting is listed (as the side-by-side view
+  // shows), but none is Urgent.
   {
     const BOLUS_T = new Set(['SureStart', 'SandV', 'SandS']);
-        const isBolus = x => x.area !== 'se' && x.area !== 'iq' && BOLUS_T.has(x.seriesType); // presets are always listed in full
-    const kvma = x => /(^|\s)kV$|AEC \/ mA|mA \/ AEC preset|^SD$|XY-Modulation|Min mA|Max mA/.test(x.param || '');
-    for (let i = items.length - 1; i >= 0; i--) {
-      const x = items[i];
-      if (!isBolus(x)) continue;
-      if (!kvma(x)) items.splice(i, 1);
-      else if (x.tier === 'urgent') x.tier = 'important';
-    }
+    for (const x of items) if (x.area !== 'se' && x.area !== 'iq' && BOLUS_T.has(x.seriesType) && x.tier === 'urgent') x.tier = 'important';
   }
   items.forEach(x => { if (!x.area) x.area = x.seriesType === 'AEC preset' ? 'se' : 'protocol'; }); // items added by later passes
   // ---- Urgent = SD (noise target) differing from most scanners by more than SD_URGENT; everything else at most Important.

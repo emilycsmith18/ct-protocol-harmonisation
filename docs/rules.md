@@ -17,8 +17,11 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
-- Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction, CFOV, and reconstruction details.
-- Scan range and start/end positions, D-FOV, image transfer, voice prompts, breath-hold time and total scan time are never compared: they are set per patient, are not reliably exported, or do not change the scan.
+- Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, and reconstruction details.
+- With the monitoring toggle on, every compared setting on a monitoring scan is listed: kV, mA, collimation, pitch, rotation time and, for SureStart, mode, intermittent interval, intermittent start ROI 1, threshold start ROI 1/2 and ROI mode.
+- The cardiac/ECG toggle (on by default) compares ECG mode, cardiac phase, heart rate, beat and time resolution.
+- The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range, for scans and SPRs.
+- D-FOV, image transfer, voice prompts, breath-hold time and total scan time are never compared: they are not reliably exported, do not change the scan, or follow from range, pitch and rotation time.
 
 ## Matching
 
@@ -58,8 +61,8 @@ SureExposure and SureIQ presets are compared separately as well as being resolve
 ## Harmonisation review priorities
 
 - **Urgent:** only an SD/noise-target difference greater than 20% from the target.
-- **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type, preset setting differences and, when switched on, scan timing/delays, scan direction, CFOV and the linked injector protocol.
-- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction and reformat differences, SPR tasks and different preset names with equivalent settings.
+- **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type, preset setting differences and, when switched on, scan timing/delays, scan direction, CFOV, cardiac/ECG settings and the linked injector protocol. kV and mA on monitoring scans are at most Important.
+- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction and reformat differences, SPR tasks, scan range/positions, monitoring-scan settings other than kV and mA, and different preset names with equivalent settings.
 
 Exactly 20% is currently not treated as Urgent.
 
