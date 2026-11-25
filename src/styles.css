@@ -359,3 +359,6 @@ table.detail tr.sub th { background: var(--sunk); font: 500 .74rem/1.2 var(--f-b
 .ptab .num { text-align: right; font-variant-numeric: tabular-nums; }
 .ptab th:first-child, .ptab td:first-child { width: 1.5em; color: var(--muted); padding-left: 0; }
 .ptab .sub { display: block; font-size: .75rem; color: var(--muted); }
+
+/* Shown when the page is a saved comparison */
+.savednote { margin-left: 12px; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: var(--accent-soft); }

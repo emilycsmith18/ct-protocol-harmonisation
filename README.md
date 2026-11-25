@@ -28,6 +28,7 @@ It provides:
 - **Manual rules** — record local standards or accepted differences without hard-coding those choices into the application.
 - **Exports for review** — download printable/tickable HTML checklists, CSV review lists and SureExposure comparison grids.
 - **Local persistence** — browser settings, manual rules and checklist progress can be retained locally on the device. The exports themselves are not kept: the app opens empty each time.
+- **Save comparison** — downloads a copy of the app with the loaded exports and current settings built in. Opening that file shows the same comparison again, in the version of the app that saved it. It contains the protocol data from the exports, so treat it like the exports themselves.
 
 The application deliberately does **not** decide that the majority is clinically correct. It identifies differences and provides a consistent basis for expert review.
 

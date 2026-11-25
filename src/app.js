@@ -10,6 +10,15 @@ import ParserWorker from './parser.worker.js?worker&inline';
 (() => {
 'use strict';
 const $ = id => document.getElementById(id);
+// A copy of this page as loaded, taken before anything is drawn, for "Save comparison" (which writes the page
+// back out with the comparison embedded). Any comparison already embedded is left out.
+const PAGE_HTML = (() => {
+  const c = document.documentElement.cloneNode(true);
+  c.removeAttribute('data-theme');
+  c.querySelector('#savedSet')?.remove();
+  return '<!doctype html>\n' + c.outerHTML;
+})();
+let viewingSaved = false; // opened from a saved comparison: don't overwrite this browser's own settings
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v == null || isNaN(v) ? '–' : v.toFixed(d));
 const int = n => Number(n).toLocaleString('en-GB');
@@ -17,7 +26,7 @@ const int = n => Number(n).toLocaleString('en-GB');
 /* ---------- storage (best effort) ---------- */
 const LS_KEY = 'ctpc.settings.v2';
 const loadSettings = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { return {}; } };
-const saveSettings = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(S.settings)); } catch (e) { /* ignore */ } };
+const saveSettings = () => { if (viewingSaved) return; try { localStorage.setItem(LS_KEY, JSON.stringify(S.settings)); } catch (e) { /* ignore */ } };
 
 /* ---------- state ---------- */
 // Series types as shown to users: vendor-neutral name for the scout image.
@@ -176,6 +185,7 @@ function compute() {
 function renderExports() {
   const xs = S.exports;
   $('clearAll').hidden = !xs.length;
+  $('saveSet').hidden = !xs.some(x => x.status === 'ok');
   $('exportsCount').textContent = xs.length ? `${xs.filter(x => x.status === 'ok').length} of ${xs.length} parsed` : '';
   if (!xs.length) { $('exportsTable').innerHTML = ''; return; }
   const rows = xs.map(x => {
@@ -228,8 +238,24 @@ $('clearAll').addEventListener('click', async (e) => {
   clearTimeout(clearArm); clearArm = null;
   S.exports = [];
   S.settings.todo = null; saveSettings();
+  $('saveSet').hidden = true;
   b.textContent = 'Clear all exports'; b.classList.remove('danger');
   renderAll();
+});
+
+// Save comparison: downloads a copy of this app with the loaded exports (as read) and the current settings
+// embedded. Opening that file shows the same comparison, in the same app version that saved it.
+$('saveSet').addEventListener('click', e => {
+  e.preventDefault(); e.stopPropagation();
+  const xs = S.exports.filter(x => x.status === 'ok').map(({ status, error, ...rest }) => rest);
+  if (!xs.length) return;
+  const savedAt = new Date().toISOString();
+  const json = JSON.stringify({ app: 'ct-protocol-compare', version: 1, savedAt, exports: xs, settings: S.settings })
+    .replace(/</g, '\\u003c');
+  const tag = `<script type="application/json" id="savedSet">${json}<` + `/script>`;
+  const i = PAGE_HTML.lastIndexOf('</body>');
+  const html = i < 0 ? PAGE_HTML + tag : PAGE_HTML.slice(0, i) + tag + PAGE_HTML.slice(i);
+  offer(('CT protocol comparison ' + savedAt.slice(0, 10) + '.html'), html);
 });
 
 /* ---------- render: settings ---------- */
@@ -1211,6 +1237,18 @@ function renderAll() {
 (async () => {
   setupFolds();
   renderAll();
+  const saved = $('savedSet');
+  if (saved) {
+    try {
+      const d = JSON.parse(saved.textContent);
+      viewingSaved = true;
+      S.settings = { ...DEFAULTS, ...d.settings };
+      S.exports = d.exports.map(x => ({ ...x, status: 'ok' }));
+      $('savedNote').textContent = `Saved comparison, ${new Date(d.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Changes are not kept unless you save again.`;
+      $('savedNote').hidden = false;
+      renderAll();
+    } catch (e) { toast('This saved comparison could not be read.'); }
+  }
   // Exports are never kept in the browser: the app always opens empty. Older versions stored them in IndexedDB,
   // so remove that copy.
   try { indexedDB.deleteDatabase('ct-protocol-compare'); } catch (e) { /* ignore */ }
