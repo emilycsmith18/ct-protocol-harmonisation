@@ -6,7 +6,7 @@ CT Protocol Compare helps compare CT protocols across scanners, identify meaning
 
 Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners and the comparison runs in your browser. The export files stay on your device; they are not uploaded to the server hosting the app.
 
-**[Download the standalone HTML file from a release →](https://github.com/dplatten/ct-protocol-harmonisation/releases)**
+**[Download the standalone HTML file from a release →](https://github.com/emilycsmith18/ct-protocol-harmonisation/releases)**
 
 Each release provides `ct-protocol-harmonisation.html`, a self-contained copy of the application. Download that file and open it directly in a browser; no installation or web server is required.
 
@@ -66,7 +66,7 @@ These priorities are product behaviour intended to support review, not a substit
 
 ## Privacy and data handling
 
-Protocol exports are parsed in the browser using a Web Worker. They are not sent to the hosting server.
+Protocol exports are parsed in the browser using a Web Worker. They are not sent to the hosting server. The app loads nothing from other websites; its fonts (IBM Plex, SIL Open Font License) are included in the repository.
 
 The application has no required backend, account system or database. Manual rules and other local state are stored in the browser on the user's device.
 
@@ -121,6 +121,7 @@ src/app.js             UI, state and browser orchestration
 src/compare.js         comparison and review-list engine
 src/parser.js          Canon EP Export parser
 src/parser.worker.js   background parsing worker
+src/fonts/             bundled IBM Plex fonts and licence
 ```
 
 The application is intentionally vanilla JavaScript rather than being tied to a large frontend framework.

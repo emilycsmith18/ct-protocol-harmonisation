@@ -1,3 +1,4 @@
+@import './fonts/fonts.css';
 /* The hidden attribute always wins: panels set their own display, which would otherwise keep 'hidden' sections on screen. */
 [hidden] { display: none !important; }
 

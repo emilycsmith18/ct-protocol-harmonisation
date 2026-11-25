@@ -1,6 +1,7 @@
 // Build everything into ct-protocol-harmonisation.html: the app script, stylesheet and parser worker are inlined rather than served as
 // separate files. Some work web filters (e.g. Zscaler) let the page through but intercept its script and CSS files,
 // leaving it unstyled and inert. The code is identical either way; only the packaging differs.
+// Fonts (src/fonts) are inlined too, so the file needs no internet connection.
 const inlineIntoHtml = {
   name: 'inline-into-html',
   enforce: 'post',
@@ -25,4 +26,4 @@ const inlineIntoHtml = {
     delete bundle['index.html'];
   },
 };
-export default { plugins: [inlineIntoHtml], build: { assetsInlineLimit: 0, modulePreload: false } };
+export default { plugins: [inlineIntoHtml], build: { assetsInlineLimit: Infinity, modulePreload: false } };

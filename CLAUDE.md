@@ -14,6 +14,8 @@ Unless Em explicitly asks for something different:
 6. Commit with a concise message and push `main`.
 7. Do not ask Em to perform deployment steps. Tell her what changed and what was checked.
 
+Builds and releases run on GitHub Actions (`.github/workflows/build.yml`). `npm run build` produces one self-contained file, `dist/ct-protocol-harmonisation.html` (scripts, styles, parser worker and fonts inlined). Each published GitHub release attaches that file for download; the online version is GitHub Pages, deployed from releases once the `PAGES_ENABLED` repository variable is `true`. There is no Docker build and `dist/` is not committed. A push to `main` does not update the online version; a release does.
+
 Do not make Em perform Git or deployment steps manually.
 
 If GitHub access appears to be broken, verify it before asking Em to authenticate: run `gh auth status -h github.com` and test the repository remote (for example `git ls-remote origin refs/heads/main`). Do not infer an expired login from a single failed command.
@@ -27,6 +29,8 @@ The current implementation is:
 - `src/compare.js` — comparison and review-list engine.
 - `src/parser.js` — Canon EP Export parser.
 - `src/parser.worker.js` — Web Worker wrapper so parsing does not block the UI.
+- `src/fonts/` — bundled IBM Plex fonts, so the app loads nothing from other websites.
+- `vite.config.js` — inlines everything into the single output file.
 
 This is the **current baseline, not a permanent architectural rule**. The project is expected to develop and grow. If Em asks for, or a requested feature genuinely benefits from, a different frontend structure, backend, API, database, account system, shared storage, different deployment model or other architectural change, assess it on its merits and evolve the project accordingly. Do not preserve today's architecture merely because it is documented here.
 

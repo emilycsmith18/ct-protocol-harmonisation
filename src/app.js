@@ -52,6 +52,11 @@ const S = { exports: [], settings: { ...DEFAULTS, ...loadSettings() }, result: n
 // S&V used to have its own toggle; it now shares the monitoring toggle (includeBolus).
 if (S.settings.includeSandV) S.settings.includeBolus = true; delete S.settings.includeSandV;
 
+// The page's own @font-face rules (fonts are inlined in the built page), copied into downloaded reports so they
+// show the same fonts without an internet connection.
+const pageFontCss = () => [...document.styleSheets].flatMap(s => { try { return [...s.cssRules]; } catch (e) { return []; } })
+  .filter(r => r instanceof CSSFontFaceRule).map(r => r.cssText).join('\n');
+
 /* ---------- worker pool ---------- */
 const POOL = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
 const workers = []; const queue = []; const pending = new Map(); let jidSeq = 0;
@@ -464,7 +469,7 @@ document.getElementById('hide').addEventListener('change',function(e){document.b
 upd();})();`;
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Harmonisation review list: ${esc(exp.label)}${exp.phase ? ' ' + esc(exp.phase) : ''}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>${pageFontCss()}</style>
 <style>
 :root{--bg:#eef2f5;--card:#fff;--ink:#15212c;--mut:#586776;--line:#d5dde4;--acc:#0a6a86;--urg:#b3261e;--imp:#a86200;--ok:#1d7a4c;
 --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--cond:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
@@ -947,7 +952,6 @@ function seGridHTML() {
   const strip = s => s.replace(/<button[\s\S]*?<\/button>/g, '');
   return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SureExposure comparison ${today}</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>${css}
 :root{padding:0}body{margin:0}
 #seBody .matrixbox{max-height:none;overflow:visible}
