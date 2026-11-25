@@ -1,12 +1,14 @@
 # CT Protocol Compare
 
-CT Protocol Compare helps compare CT protocols across scanners, identify meaningful differences, and turn them into a practical harmonisation review list.
+CT Protocol Compare helps compare CT protocols across scanners, identify meaningful differences, and turn them into a practical harmonisation review list. At the present time it has only been tested with protocol exports from Canon CT scanners.
 
 ## Open CT Protocol Compare
 
-
-
 Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners and the comparison runs in your browser. The export files stay on your device; they are not uploaded to the server hosting the app.
+
+**[Download the standalone HTML file from a release →](https://github.com/dplatten/ct-protocol-harmonisation/releases)**
+
+Each release provides `ct-protocol-harmonisation.html`, a self-contained copy of the application. Download that file and open it directly in a browser; no installation or web server is required.
 
 ## What it does
 
@@ -78,60 +80,18 @@ The comparison engine also reproduced the established benchmark figures used dur
 
 Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems running V10.x software. Other vendors and other model/software generations should not be assumed equivalent without validation.
 
-## Run it yourself
+## Build it yourself
 
 The same application can be run on your own computer, or hosted on a server for access locally, across a LAN/intranet, or wherever you choose to serve it. There is no separate server-side edition.
 
-### Docker Compose
-
-Clone the repository and start it:
-
-```bash
-git clone https://github.com/emilycsmith18/ct-protocol-harmonisation.git
-cd ct-protocol-harmonisation
-docker compose up -d --build
-```
-
-By default it listens on **port 8742**:
-
-```text
-http://localhost:8742/
-```
-
-To use a different port:
-
-```bash
-CT_PORT=9123 docker compose up -d --build
-```
-
-Or put the port in a `.env` file next to `compose.yaml`:
-
-```dotenv
-CT_PORT=9123
-```
-
-Then run:
-
-```bash
-docker compose up -d --build
-```
-
-Stop it with:
-
-```bash
-docker compose down
-```
-
-### Static web server
-
-If you already have a web server:
+Run the following Node.js commands to build the self-contained html file:
 
 ```bash
 npm ci
 npm run build
 ```
 
-Serve the contents of `dist/` as the web root. No Node.js process is required once the build has completed.
+The build creates `dist/ct-protocol-harmonisation.html`, a self-contained HTML file that can be downloaded or opened directly. You can also serve the contents of `dist/` as a web root. No Node.js process is required once the build has completed.
 
 ## Development
 
@@ -165,12 +125,6 @@ src/parser.worker.js   background parsing worker
 
 The application is intentionally vanilla JavaScript rather than being tied to a large frontend framework.
 
-## Self-hosting and portability
-
-The Docker image is a multi-stage build: Node/Vite creates the application and a small Nginx image serves the resulting static files.
-
-
-
 ## Questions or feedback
 
-If you want to discuss the tool, its behaviour or a potential change, speak to Em or raise an issue in the repository.
+If you want to discuss the tool, its behaviour or a potential change, please raise an issue in the repository.

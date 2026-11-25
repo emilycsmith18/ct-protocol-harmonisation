@@ -1,4 +1,4 @@
-// Build everything into index.html: the app script, stylesheet and parser worker are inlined rather than served as
+// Build everything into ct-protocol-harmonisation.html: the app script, stylesheet and parser worker are inlined rather than served as
 // separate files. Some work web filters (e.g. Zscaler) let the page through but intercept its script and CSS files,
 // leaving it unstyled and inert. The code is identical either way; only the packaging differs.
 const inlineIntoHtml = {
@@ -17,6 +17,12 @@ const inlineIntoHtml = {
       delete bundle[name];
     }
     html.source = src;
+    this.emitFile({
+      type: 'asset',
+      fileName: 'ct-protocol-harmonisation.html',
+      source: src,
+    });
+    delete bundle['index.html'];
   },
 };
 export default { plugins: [inlineIntoHtml], build: { assetsInlineLimit: 0, modulePreload: false } };
