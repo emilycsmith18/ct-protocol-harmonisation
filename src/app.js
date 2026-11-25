@@ -516,9 +516,25 @@ ${sections}
 </div><script>${SCRIPT}<` + `/script></body></html>`;
 }
 function fileStem(ci) { const x = S.result.preps[ci].exp; return ('CT harmonisation review ' + x.label + (x.phase ? ' ' + x.phase : '') + ' ' + new Date().toISOString().slice(0, 10)).replace(/[\\/:*?"<>|]+/g, '-'); }
-function offer(filename, data) {
-  const mime = filename.toLowerCase().endsWith('.csv') ? 'text/csv;charset=utf-8' : 'text/html;charset=utf-8';
+// Asks where to save (starting in Downloads) in browsers that support it (Chrome, Edge); elsewhere, or if the
+// dialog can't be used, falls back to an ordinary download.
+async function offer(filename, data) {
+  const csv = filename.toLowerCase().endsWith('.csv');
+  const mime = csv ? 'text/csv;charset=utf-8' : 'text/html;charset=utf-8';
   const blob = data instanceof Blob ? data : new Blob([data], { type: mime });
+  if (window.showSaveFilePicker) {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename, startIn: 'downloads',
+        types: [csv ? { description: 'CSV file', accept: { 'text/csv': ['.csv'] } } : { description: 'Web page', accept: { 'text/html': ['.html'] } }],
+      });
+      const w = await handle.createWritable(); await w.write(blob); await w.close();
+      toast('Saved ' + handle.name);
+      return;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return; // cancelled
+    }
+  }
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = filename; a.hidden = true;
