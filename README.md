@@ -1,25 +1,25 @@
 # CT Protocol Compare
 
-CT Protocol Compare helps compare CT protocols across scanners, identify meaningful differences, and turn them into a practical harmonisation review list. At the present time it has only been tested with protocol exports from Canon CT scanners.
-
-## Open CT Protocol Compare
-
-Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners and the comparison runs in your browser. The export files stay on your device; they are not uploaded to the server hosting the app.
+CT Protocol Compare helps clearly view CT protocol exports, compare across scanners to identify meaningful differences, and create practical harmonisation review lists. At the present time it has only been tested with protocol exports from Canon Aquilion CT scanners.
 
 **[Download the standalone HTML file from a release →](https://github.com/emilycsmith18/ct-protocol-harmonisation/releases)**
 
 Each release provides `ct-protocol-harmonisation.html`, a self-contained copy of the application. Download that file and open it directly in a browser; no installation or web server is required.
 
+## Using CT Protocol Compare
+
+The comparison tool runs in your browser. Load Canon Aquilion EP Export `ProtocolSummary.html` files from your scanners into the tool. The export files stay on your device; they are not uploaded to the server hosting the app.
+
 ## What it does
 
-CT Protocol Compare is designed for protocol optimisation and harmonisation work where several scanners need to be reviewed as an estate rather than one console at a time.
+CT Protocol Compare is primarily designed for protocol optimisation and harmonisation work where several scanners need to be reviewed together.
 
 It provides:
 
 - **Single-scanner protocol view** — load one export to browse its User protocols as cards, grouped by body part, showing each series' kV, mA/SureExposure, collimation, pitch and rotation time.
-- **Multi-scanner comparison** — load exports from several scanners and compare their User protocols together.
+- **Multi-scanner comparison** — load exports from several scanners and compare their protocols together.
 - **Agreement overview** — see headline acquisition agreement and scanner-by-scanner summaries.
-- **Protocol matrix** — see which protocols are shared, missing, uncommon, differently named or differently configured across the estate.
+- **Protocol matrix** — see which protocols are shared, missing, uncommon, differently named or differently configured.
 - **Detailed protocol comparison** — inspect individual protocols side by side and highlight the settings that differ.
 - **SureExposure comparison** — compare preset names and settings, see which protocols use each preset, and identify mismatches.
 - **SureIQ comparison** — compare SureIQ preset names and settings across scanners.
@@ -125,7 +125,6 @@ src/parser.worker.js   background parsing worker
 src/fonts/             bundled IBM Plex fonts and licence
 ```
 
-The application is intentionally vanilla JavaScript rather than being tied to a large frontend framework.
 
 ## Questions or feedback
 
