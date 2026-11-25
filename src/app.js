@@ -18,31 +18,6 @@ const int = n => Number(n).toLocaleString('en-GB');
 const LS_KEY = 'ctpc.settings.v2';
 const loadSettings = () => { try { return JSON.parse(localStorage.getItem(LS_KEY) || '{}'); } catch (e) { return {}; } };
 const saveSettings = () => { try { localStorage.setItem(LS_KEY, JSON.stringify(S.settings)); } catch (e) { /* ignore */ } };
-const DB = {
-  db: null,
-  async open() {
-    try {
-      this.db = await new Promise((res, rej) => {
-        const r = indexedDB.open('ct-protocol-compare', 1);
-        r.onupgradeneeded = () => r.result.createObjectStore('exports', { keyPath: 'id' });
-        r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-      });
-    } catch (e) { this.db = null; }
-  },
-  tx(mode, fn) {
-    return new Promise(res => {
-      if (!this.db) return res(null);
-      try {
-        const t = this.db.transaction('exports', mode); const st = t.objectStore('exports');
-        const out = fn(st); t.oncomplete = () => res(out && out.result !== undefined ? out.result : null); t.onerror = () => res(null); t.onabort = () => res(null);
-      } catch (e) { res(null); }
-    });
-  },
-  put(x) { return this.tx('readwrite', st => st.put(x)); },
-  del(id) { return this.tx('readwrite', st => st.delete(id)); },
-  all() { return this.tx('readonly', st => st.getAll()); },
-  clear() { return this.tx('readwrite', st => st.clear()); },
-};
 
 /* ---------- state ---------- */
 // Series types as shown to users: vendor-neutral name for the scout image.
@@ -118,11 +93,9 @@ async function ingest(items) {
     Object.assign(x, r.data, { status: 'ok' });
     x.model = x.meta['System Type'] || ''; x.software = x.meta['Version No.'] || ''; x.date = reportDate(x.meta.Date);
     if (!x.label) x.label = 'Scanner ' + (S.exports.filter(e => e.status === 'ok').length);
-    await DB.put(stripForStore(x));
     renderAll();
   }));
 }
-const stripForStore = x => { const { status, error, ...rest } = x; return rest; };
 
 /* ---------- drop handling ---------- */
 function readEntry(entry, path) {
@@ -234,13 +207,12 @@ $('exportsTable').addEventListener('change', e => {
   if (e.target.classList.contains('inc')) x.include = e.target.checked;
   else if (e.target.classList.contains('label')) x.label = e.target.value.trim() || x.label;
   else if (e.target.classList.contains('phase')) x.phase = e.target.value.trim().toUpperCase();
-  if (x.status === 'ok') DB.put(stripForStore(x));
   renderAll();
 });
 $('exportsTable').addEventListener('click', e => {
   if (!e.target.classList.contains('rm')) return;
   const tr = e.target.closest('tr[data-id]');
-  S.exports = S.exports.filter(y => y.id !== tr.dataset.id); DB.del(tr.dataset.id);
+  S.exports = S.exports.filter(y => y.id !== tr.dataset.id);
   renderAll();
 });
 
@@ -254,7 +226,7 @@ $('clearAll').addEventListener('click', async (e) => {
     return;
   }
   clearTimeout(clearArm); clearArm = null;
-  S.exports = []; await DB.clear();
+  S.exports = [];
   S.settings.todo = null; saveSettings();
   b.textContent = 'Clear all exports'; b.classList.remove('danger');
   renderAll();
@@ -1239,13 +1211,9 @@ function renderAll() {
 (async () => {
   setupFolds();
   renderAll();
-  await DB.open();
-  const saved = await DB.all();
-  if (saved && saved.length && !S.exports.length) {
-    S.exports = saved.map(x => ({ ...x, status: 'ok' }));
-    renderAll();
-    toast(`Restored ${saved.length} export${saved.length > 1 ? 's' : ''} from this browser.`);
-  }
+  // Exports are never kept in the browser: the app always opens empty. Older versions stored them in IndexedDB,
+  // so remove that copy.
+  try { indexedDB.deleteDatabase('ct-protocol-compare'); } catch (e) { /* ignore */ }
 })();
 window.__ctpc = S;
 })();

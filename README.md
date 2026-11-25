@@ -27,7 +27,7 @@ It provides:
 - **Harmonisation review lists** — produce a prioritised list of differences for each scanner, split into Urgent, Important and Tidy-up items.
 - **Manual rules** — record local standards or accepted differences without hard-coding those choices into the application.
 - **Exports for review** — download printable/tickable HTML checklists, CSV review lists and SureExposure comparison grids.
-- **Local persistence** — browser settings, manual rules and checklist progress can be retained locally on the device.
+- **Local persistence** — browser settings, manual rules and checklist progress can be retained locally on the device. The exports themselves are not kept: the app opens empty each time.
 
 The application deliberately does **not** decide that the majority is clinically correct. It identifies differences and provides a consistent basis for expert review.
 
