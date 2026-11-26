@@ -670,13 +670,6 @@ function blockHtml(r) {
       html += fieldRow(f, (x, s) => { if (!has(s)) return undefined; const m = s.fields.find(z => z[0] === f); return m ? (m[2] || m[1]) : ''; }, f !== 'Recons (n)', !!slot);
       if (f === 'AEC / mA') html += fieldRow('mA as set', (x, s) => { const p = rawParams(x.exp, x.c, s); return p.mA || p['mA Phase1/Phase2/Phase3'] || ''; }, false);
     }
-    // SPR scan order: one row, tube angles in the order scanned. kV and mA are already in the compared rows above.
-    if (ss.some(s => s && s.type === 'Scanogram')) {
-      const view = (ang, x) => scanoView(ang, isDecub(x.c.name)).replace(' (decub)', ', decubitus').toLowerCase().replace('ap/pa', 'AP/PA').replace(/^ap$/, 'AP').replace(/^pa$/, 'PA');
-      const order = (x, s) => { const ex = x.exp.exams[x.c.ei]; const sc = ((ex && ex.series[s.si]) || {}).scanogram || [];
-        return sc.map(q => cv(q['Scano angle']) !== '' ? cv(q['Scano angle']) + '\u00b0 (' + view(q['Scano angle'], x) + ')' : '\u2014').join(' then '); };
-      html += fieldRow('Scan order', order, false);
-    }
     if (S.showAll) {
       const other = []; const so = new Set(names.concat(['mA']));
       ss.forEach((s, j) => s && Object.keys(rawParams(cols[j].exp, cols[j].c, s)).forEach(k => { if (!so.has(k) && k !== '__mismatch__') { so.add(k); other.push(k); } }));

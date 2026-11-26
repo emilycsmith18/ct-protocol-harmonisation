@@ -57,12 +57,6 @@ function resolveMA(params, ptype, lookup) {
   return r ? 'AEC ' + aecStr(r) : ma + ' (unresolved)';
 }
 
-// SPR tube angles: as a set (scan order ignored) for matching, and in scan order for the instruction.
-const SPR_ANGLES_F = 'SPR tube angles';
-const sprAngleSeq = rows => rows.map(r => cv(r['Scano angle']));
-// The set is of views, so 90 and 270 deg (both lateral) count as the same.
-const sprAngleSet = (rows, decub) => sprAngleSeq(rows).map(a => scanoView(a, decub)).sort().join(' + ');
-
 // View named by patient anatomy. In decubitus (patient on their side) the 0 deg tube gives a lateral and 90/270 an AP/PA.
 const isDecub = name => /decub/i.test(name || '');
 function scanoView(angle, decub) {
@@ -96,14 +90,15 @@ function buildProtocols(exp, o) {
       const f = [['type', type]];
       const add = (name, v) => f.push([name, cv(v)]);
       if (type === 'Scanogram') {
-        const rows = s.scanogram.slice().sort((a, b) => (parseFloat(a['Scano angle']) || 0) - (parseFloat(b['Scano angle']) || 0));
-        add(SPR_ANGLES_F, sprAngleSet(s.scanogram, isDecub(e.name))); // compared first: scouts are only paired by view when the angles agree
-        for (const r of rows) {
-          const v = scanoView(r['Scano angle'], isDecub(e.name));
-          for (const k of SCANO_CORE) add(v + ' ' + k, r[k]);
-          if (o.includeDirection) add(v + ' Direction', r.Direction);
-          if (o.includePositions) for (const k of SCANO_POSITION_F) add(v + ' ' + k, r[k]);
-        }
+        // Scout-for-scout in scan order (SPR 1 with SPR 1...). The tube angle is compared as the view, so 90 and 270 deg
+        // (both lateral) count as the same; the angle as set is what is shown.
+        s.scanogram.forEach((r, k) => {
+          const p = 'SPR ' + (k + 1) + ' ';
+          f.push([p + 'Tube angle', scanoView(r['Scano angle'], isDecub(e.name)), cv(r['Scano angle']) ? cv(r['Scano angle']) + '\u00b0' : '']);
+          for (const q of SCANO_CORE) add(p + q, r[q]);
+          if (o.includeDirection) add(p + 'Direction', r.Direction);
+          if (o.includePositions) for (const q of SCANO_POSITION_F) add(p + q, r[q]);
+        });
       } else if (type === 'ContrastPreset') {
         for (const k of SCOUT_EXTRA.ContrastPreset) add(k, s.params[k]);
       } else {
@@ -324,7 +319,7 @@ function tierFor(f, type) {
 }
 function seTier(f) { return ['SD', 'XY-Modulation', 'Min mA', 'Max mA'].includes(f) ? 'urgent' : 'important'; }
 function fieldTier(f) {
-  const base = f.replace(/^R\d+ /, '').replace(/^(AP|PA|Lateral \d+|Angle \S+) /, '');
+  const base = f.replace(/^R\d+ /, '').replace(/^SPR \d+ /, '');
   if (/^R\d+ /.test(f) && base === 'SUREIQ') return 'urgent';
   if (/^R\d+ /.test(f) && base === 'Slice Thickness (mm)') return 'important';
   if (URGENT_RE.test(f) && !/^R\d+ /.test(f)) return 'urgent';
@@ -483,31 +478,6 @@ function todoFor(ci, R, rules, probe) {
     c.series.forEach((s, si) => {
       const peers = present.filter(([x]) => x.series[si]);
       if (peers.length < 2) return;
-      if (s.type === 'Scanogram') {
-        // Different tube angles (e.g. two 90 deg scouts instead of 0 + 90): say which SPR to change, and leave the per-scout
-        // settings until the angles agree, because scouts can't be paired by view until then.
-        const angOf = x => { const m = x.series[si].fields.find(z => z[0] === SPR_ANGLES_F); return m ? m[1] : ''; };
-        const vals = peers.map(([x]) => angOf(x)), mine = angOf(c), maj = majorityValue(vals);
-        if (mine && maj !== mine) {
-          const raw = (x, i) => ((((R.preps[i].exp.exams[x.ei] || {}).series || [])[x.series[si].si] || {}).scanogram) || [];
-          const seqTxt = a => a.map(z => z + '\u00b0').join(' then ');
-          const mySeq = sprAngleSeq(raw(c, ci));
-          if (maj === null) {
-            const groups = new Map(); peers.forEach(([x, i]) => { const v = angOf(x); if (!groups.has(v)) groups.set(v, []); groups.get(v).push(labelOf(i)); });
-            items.push({ ...proto, tier: 'tidy', kind: 'Needs a decision', series: si + 1, seriesType: s.type, param: 'SPR tube angles', mine: seqTxt(mySeq), target: '', options: [...groups.entries()].map(([value, scanners]) => ({ value, scanners })) });
-          } else {
-            const seqs = peers.filter(([x, i]) => i !== ci && angOf(x) === maj).map(([x, i]) => JSON.stringify(sprAngleSeq(raw(x, i))));
-            // (SPR_ANGLES_F values are views; the instruction gives tube angles in scan order)
-            const want = JSON.parse(majorityValue(seqs) || seqs[0]);
-            const dec = isDecub(c.name);
-            const chg = want.length === mySeq.length ? mySeq.map((a, k) => (scanoView(a, dec) !== scanoView(want[k], dec) ? `SPR ${k + 1}: ${a}\u00b0 \u2192 ${want[k]}\u00b0` : null)).filter(Boolean) : [];
-            items.push({ ...proto, tier: 'tidy', kind: 'SPR tube angles differ', series: si + 1, seriesType: s.type,
-              param: (chg.length ? 'Change the tube angle: ' + chg.join('; ') : 'SPR tube angles') + ' (other SPR settings are compared once the angles match)',
-              mine: 'Now: ' + seqTxt(mySeq), target: 'Change to: ' + seqTxt(want) });
-          }
-          found++; return;
-        }
-      }
       const names = new Set(); peers.forEach(([x]) => x.series[si].fields.forEach(([f]) => names.add(f)));
       for (const f of names) {
         if (/^R\d+ |^Recons \(n\)$/.test(f)) continue;
@@ -672,78 +642,79 @@ function todoFor(ci, R, rules, probe) {
   items.forEach(x => { if (!x.area) x.area = x.seriesType === 'AEC preset' ? 'se' : 'protocol'; });
   const used = seUsage(R.preps[ci]);
   items.forEach(x => { if (x.area === 'se') x.usedBy = [...(used.get(x.ptype + '|' + pkey(x.name)) || [])].sort(); });
-  // ---- Scouts done in a different order (AP/lateral swapped) but matching most scanners scout-for-scout in scan order: not an issue.
-  {
-    const seq = (pi, cell) => { const ex = R.preps[pi].exp.exams[cell.ei]; const sc = ex && ex.series.find(z => z.type === 'Scanogram'); return sc ? JSON.stringify(sc.scanogram.map(r => [cv(r.kV), cv(r.mA)])) : null; };
-    const okRows = new Set(); const orderItems = [];
-    for (const r of R.rows) {
-      const c = r.cells[ci]; if (!c) continue;
-      const mine = seq(ci, c); if (!mine) continue;
-      const maj = majorityValue(r.cells.map((x, i) => (x && i !== ci ? seq(i, x) : null)).filter(Boolean));
-      if (maj !== null && maj === mine) {
-        okRows.add(r.rowKey);
-        const ord = (pi, cell) => { const ex = R.preps[pi].exp.exams[cell.ei]; const sc = ex && ex.series.find(z => z.type === 'Scanogram'); return sc ? sc.scanogram.map(q => scanoView(q['Scano angle'], isDecub(r.name))).join(' then ') : ''; };
-        const myOrd = ord(ci, c);
-        const majOrd = majorityValue(r.cells.map((x, i) => (x && i !== ci ? ord(i, x) : null)).filter(Boolean));
-        // shown as tube angles in scan order (with each scout's mA), not AP/lateral: clearer for decubitus
-        const angTxt = (pi, cell) => { const ex = R.preps[pi].exp.exams[cell.ei]; const sc = ex && ex.series.find(z => z.type === 'Scanogram'); return sc ? sc.scanogram.map(q => `${cv(q['Scano angle'])}\u00b0 (${cv(q.mA)} mA)`).join(' then ') : ''; };
-        const views = o => o.split(' then ').sort().join('|'); // same views, different order: a swap; different views are listed as SPR tube angles
-        if (majOrd && majOrd !== myOrd && views(majOrd) === views(myOrd)) {
-          const tgt = majorityValue(r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).filter(Boolean)) || r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).find(Boolean);
-          orderItems.push({ ptype: r.ptype, name: r.name, occ: r.occ, rowKey: r.rowKey, tier: 'tidy', kind: 'SPR order differs (kV and mA already match SPR-for-SPR)', series: '', seriesType: 'Scanogram', param: 'SPR tube angles, in scan order', mine: angTxt(ci, c), target: tgt });
-        }
-      }
-    }
-    for (let i = items.length - 1; i >= 0; i--) {
-      const x = items[i];
-      if (x.seriesType === 'Scanogram' && okRows.has(x.rowKey) && /(^|\s)(kV|mA)$/.test(x.param || '') && !/\(rule\)$/.test(x.target || '')) items.splice(i, 1);
-    }
-    items.push(...orderItems);
-  }
   // ---- Manual scout rules (before the scout tasks are merged into one per protocol).
   applyRules(items, ci, R, rules, 'scout');
-  // ---- Scout tasks: one instruction per protocol, in scan order, by tube angle.
+  // ---- Scout tasks: one instruction per protocol SPR series. Scouts are compared scout-for-scout in scan order; when this
+  // scanner has exactly the same scouts as most scanners (angle and every compared setting) but scanned in a different
+  // order, that is one swap task rather than a list of changes.
   {
-    const byRow = new Map();
-    const merged = x => /(^|\s)(kV|mA)$|^SPR at /.test(x.param || '') || /SPR order differs/.test(x.kind || '');
-    items.forEach((x, i) => { if (x.seriesType === 'Scanogram' && x.rowKey && merged(x)) { if (!byRow.has(x.rowKey)) byRow.set(x.rowKey, []); byRow.get(x.rowKey).push(i); } });
+    const SPR_RE = /^SPR (\d+) (.+)$/;
+    const scoutsOf = s => { const out = []; s.fields.forEach(([f, v, shown]) => { const m = f.match(SPR_RE); if (!m) return; const k = +m[1] - 1; (out[k] = out[k] || {})[m[2]] = { v, shown: shown || v }; }); return out; };
+    const scoutKey = sc => JSON.stringify(Object.keys(sc).sort().map(k => [k, sc[k].v]));
+    const groups = new Map();
+    items.forEach((x, i) => { if (x.seriesType !== 'Scanogram' || !x.rowKey || x.kind === 'Needs a decision') return;
+      if (!(SPR_RE.test(x.param || '') || /^SPR at /.test(x.param || ''))) return;
+      const g = x.rowKey + '|' + (x.series || ''); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(i); });
     const drop = new Set(), add = [];
-    for (const [rk, idxs] of byRow) {
-      const row = R.rows.find(r => r.rowKey === rk); const c = row && row.cells[ci]; if (!c) continue;
-      const ex = R.preps[ci].exp.exams[c.ei]; const sc = []; (ex ? ex.series : []).forEach(s => { if (s.type === 'Scanogram') s.scanogram.forEach(r => sc.push(r)); });
-      if (!sc.length) continue;
-      const its = idxs.map(i => items[i]);
-      const first = its[0];
-      const now = sc.map(r => ({ ang: cv(r['Scano angle']), kV: cv(r.kV), mA: cv(r.mA) }));
-      const fmt = arr => arr.map(z => `${z.ang}° ${z.kV ? z.kV + ' kV ' : ''}${z.mA} mA`).join(', then ');
-      const order = its.find(x => /SPR order differs/.test(x.kind));
+    for (const idxs of groups.values()) {
+      const its = idxs.map(i => items[i]); const first = its[0];
+      const row = R.rows.find(r => r.rowKey === first.rowKey); const c = row && row.cells[ci]; if (!c) continue;
+      const sis = first.series ? [first.series - 1] : c.series.map((z, k) => (z.type === 'Scanogram' ? k : -1)).filter(k => k >= 0);
+      const si = sis[0]; const s = c.series[si]; if (!s || s.type !== 'Scanogram') continue;
+      const raw = (((R.preps[ci].exp.exams[c.ei] || {}).series || [])[s.si] || {}).scanogram || [];
+      const now = raw.map(r => ({ ang: cv(r['Scano angle']), kV: cv(r.kV), mA: cv(r.mA) }));
+      const fmt = arr => arr.map(z => `${z.ang}\u00b0 ${z.kV ? z.kV + ' kV ' : ''}${z.mA} mA`).join(', then ');
+      const peers = row.cells.map((x, i) => [x, i]).filter(([x]) => x && x.series[si] && x.series[si].type === 'Scanogram');
+      const mine = scoutsOf(s);
+      const seqOf = x => JSON.stringify(scoutsOf(x.series[si]).map(scoutKey));
+      const majSeq = majorityValue(peers.map(([x]) => seqOf(x)));
       let task;
-      if (order) {
-        const m = (order.target || '').match(/(\d+)° \((\d+(?:\.\d+)?) mA\) then (\d+)° \((\d+(?:\.\d+)?) mA\)/);
-        const ang = m ? [m[1], m[3]] : now.map(z => z.ang).reverse();
-        task = { kind: 'Swap SPR order (kV and mA already match SPR-for-SPR)', param: `Swap the SPR order: scan ${ang[0]}° first, then ${ang[1]}° (mA stays ${now.map(z => z.mA).join(' then ')})`,
-          mine: 'Now: ' + fmt(now), target: 'Change to: ' + (m ? `${m[1]}° ${m[2]} mA, then ${m[3]}° ${m[4]} mA` : '') };
-      } else {
-        const want = now.map(z => ({ ...z }));
-        const isDec = isDecub(c.name);
-        for (const x of its) {
-          const ma = (x.param || '').match(/^SPR at (-?\d+(?:\.\d+)?)°: (kV|mA)$/);
-          if (ma) { want.forEach(w => { if (w.ang === ma[1]) w[ma[2]] = String(x.target).replace(/ \(rule\)$/, ''); }); continue; }
-          const vm = (x.param || '').match(/^(.*) (kV|mA)$/);
-          if (vm && x.kind !== 'Needs a decision' && x.target) want.forEach(w => { if (scanoView(w.ang, isDec) === vm[1]) w[vm[2]] = x.target; });
-        }
-        const changes = want.map((w, k) => { const n = now[k]; const parts = [];
-          if (w.kV !== n.kV) parts.push(`kV ${n.kV} → ${w.kV}`); if (w.mA !== n.mA) parts.push(`mA ${n.mA} → ${w.mA}`);
-          return parts.length ? `SPR ${k + 1} (${n.ang}°): ${parts.join(', ')}` : null; }).filter(Boolean);
-        if (!changes.length) { const dec = its.find(x => x.kind === 'Needs a decision'); if (!dec) { idxs.forEach(i => drop.add(i)); continue; }
-          task = { kind: 'Needs a decision', param: 'SPR settings: scanners are split', mine: 'Now: ' + fmt(now), target: '', options: dec.options };
-        } else {
-          const rule = its.find(x => /\(rule\)$/.test(x.target || ''));
-          task = { kind: rule ? rule.kind : 'SPR settings differ from most scanners', rule: !!rule, param: changes.join('; '), mine: 'Now: ' + fmt(now), target: 'Change to: ' + fmt(want) };
+      const rules = its.some(x => /\(rule\)$/.test(x.target || ''));
+      // Swap test: the same views in a different order. Pair each of this scanner's scouts with the majority's scout of the
+      // same view; if "swap the order, then fix what's left" is fewer steps than listing the changes SPR-for-SPR, it's a swap.
+      let swap = null;
+      if (!rules && majSeq !== null && majSeq !== seqOf(c)) {
+        const [px, pi] = peers.find(([x, i]) => i !== ci && seqOf(x) === majSeq) || [];
+        const ref = px ? scoutsOf(px.series[si]) : [];
+        const vw = arr => arr.map(z => (z['Tube angle'] || {}).v);
+        const mv = vw(mine), rv = vw(ref);
+        if (px && mv.length === rv.length && new Set(mv).size === mv.length && JSON.stringify(mv) !== JSON.stringify(rv) && JSON.stringify([...mv].sort()) === JSON.stringify([...rv].sort())) {
+          const left = [];
+          mine.forEach((sc, k) => { const r = ref[rv.indexOf(mv[k])]; new Set([...Object.keys(sc), ...Object.keys(r)]).forEach(set => { if (set === 'Tube angle') return;
+            const a = (sc[set] || {}).v || '', b = (r[set] || {}).v || ''; if (a !== b) left.push(`SPR at ${(sc['Tube angle'] || {}).shown || '?'}: ${set} ${(sc[set] || {}).shown || '\u2014'} \u2192 ${(r[set] || {}).shown || '\u2014'}`); }); });
+          const plain = its.length;
+          if (1 + left.length < plain) {
+            const want = ((((R.preps[pi].exp.exams[px.ei] || {}).series || [])[px.series[si].si] || {}).scanogram || []).map(r => ({ ang: cv(r['Scano angle']), kV: cv(r.kV), mA: cv(r.mA) }));
+            swap = { left, want };
+          }
         }
       }
+      if (swap) {
+        const { left, want } = swap;
+        task = { kind: left.length ? 'Swap SPR order, then change settings' : 'Swap SPR order (same scouts, different scan order)',
+          param: 'Swap the SPR order: scan ' + want.map(z => z.ang + '\u00b0').join(' first, then ') + (left.length ? '; then ' + left.join('; ') : ' (each scout keeps its settings)'),
+          mine: 'Now: ' + fmt(now), target: 'Change to: ' + fmt(want) };
+      } else {
+        const want = now.map(z => ({ ...z })); const chg = new Map(); // k -> [text]
+        const shownFor = (k, set, v) => { for (const [x] of peers) { const z = (scoutsOf(x.series[si])[k] || {})[set]; if (z && z.v === v) return z.shown; } return v; };
+        const note = (k, txt) => { if (!chg.has(k)) chg.set(k, []); chg.get(k).push(txt); };
+        for (const x of its) {
+          const rm = (x.param || '').match(/^SPR at (-?\d+(?:\.\d+)?)\u00b0: (kV|mA)$/);
+          if (rm) { const tv = String(x.target).replace(/ \(rule\)$/, ''); now.forEach((w, k) => { if (w.ang === rm[1] && w[rm[2]] !== tv) { want[k][rm[2]] = tv; note(k, `${rm[2]} ${w[rm[2]]} \u2192 ${tv}`); } }); continue; }
+          const m = (x.param || '').match(SPR_RE); if (!m || !x.target && x.target !== '') continue;
+          const k = +m[1] - 1, set = m[2], from = (mine[k] || {})[set], to = shownFor(k, set, x.target);
+          const tv = String(to).replace(/ \(rule\)$/, '');
+          if (want[k] && set === 'Tube angle') want[k].ang = tv.replace(/\u00b0$/, '');
+          if (want[k] && (set === 'kV' || set === 'mA')) want[k][set] = tv;
+          note(k, `${set === 'Tube angle' ? 'tube angle' : set} ${from ? from.shown || '\u2014' : '\u2014'} \u2192 ${tv || '\u2014'}`);
+        }
+        if (!chg.size) { idxs.forEach(i => drop.add(i)); continue; }
+        const param = [...chg.keys()].sort((p, q) => p - q).map(k => `SPR ${k + 1}${now[k] ? ` (${now[k].ang}\u00b0)` : ' (not on this scanner)'}: ${chg.get(k).join(', ')}`).join('; ');
+        const rule = its.find(x => /\(rule\)$/.test(x.target || ''));
+        task = { kind: rule ? rule.kind : 'SPR settings differ from most scanners', rule: !!rule, param, mine: 'Now: ' + fmt(now), target: 'Change to: ' + fmt(want) };
+      }
       idxs.forEach(i => drop.add(i));
-      add.push({ area: 'protocol', ptype: first.ptype, name: first.name, occ: first.occ, rowKey: rk, tier: 'tidy', series: '', seriesType: 'Scanogram', ...task });
+      add.push({ area: 'protocol', ptype: first.ptype, name: first.name, occ: first.occ, rowKey: first.rowKey, tier: 'tidy', series: '', seriesType: 'Scanogram', ...task });
     }
     for (let i = items.length - 1; i >= 0; i--) if (drop.has(i)) items.splice(i, 1);
     items.push(...add);
