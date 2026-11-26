@@ -47,7 +47,7 @@ For diagnostic acquisition series the core comparison includes:
 - pitch;
 - rotation time.
 
-Optional comparison controls can add scan projection radiographs (SPRs), monitoring scans (SureStart, S&S and S&V), injector information, scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions and reconstruction settings. SureExposure and SureIQ presets also have dedicated comparison views.
+Optional comparison controls can add scan projection radiographs (SPRs), monitoring scans (SureStart, S&S and S&V), injector information, scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, D-FOV and reconstruction settings. SureExposure and SureIQ presets also have dedicated comparison views.
 
 Protocol names are normalised for case, spacing and most punctuation, but the application does **not** guess that differently named protocols are renames of one another.
 
