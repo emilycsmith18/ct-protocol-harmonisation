@@ -34,7 +34,7 @@ const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], artefact: ['SE
 // Recon start/end positions go with the scan range/positions toggle (off by default: usually set per patient). Recon range
 // is not compared: it follows from start and end.
 const RECON_POSITION_F = ['Start Position (mm)', 'End Position (mm)'];
-const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); if (o.includePositions) RECON_POSITION_F.forEach(f => s.add(f)); return g.length ? s : null; };
+const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); if (o.includePositions) RECON_POSITION_F.forEach(f => s.add(f)); return g.length || o.includePositions ? s : null; };
 const SCANO_CORE = ['kV', 'mA'];
 
 function nkeyName(n) { return n.toLowerCase().split(' with ').join('+').replace(/[^a-z0-9+<>]/g, ''); }
