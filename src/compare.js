@@ -13,11 +13,12 @@ const AEC_F = ['SD', 'XY-Modulation', 'Min mA', 'Max mA', 'Slice Thickness (mm)'
 const CORE = ['kV', 'AEC / mA', 'Collimation', 'Pitch', 'Rotation time (s)'];
 const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Intermittent Start ROI1', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
   ContrastPreset: ['Name', 'Phase', 'Flow Rate (mL/s)', 'Volume (mL)', 'Concentration (mgI/mL)', 'Duration (s)', 'Ratio', 'Formula'] };
-/* Optional per-series scan settings, each switched on by its own toggle. Voice prompts, breath-hold and total scan time
-   are deliberately never compared: they don't change the scan, or follow from range, pitch and rotation time. Scan range
+/* Optional per-series scan settings, each switched on by its own toggle. Breath-hold and total scan time are deliberately
+   never compared: they follow from range, pitch and rotation time. Voice prompts don't change the scan, so they are Tidy-up. Scan range
    and positions are usually set per patient, so their toggle is off by default. */
 const POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3'];
-const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
+const VOICE_F = ['Prescan Voice', 'Postscan Voice', 'Voice Timing'];
+const SCAN_OPTS = { includeVoice: VOICE_F, includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
   includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'],
   includeCardiac: ['ECG Mode', 'Phase', 'Heart Rate(bpm)', 'Beat', 'Time Resolution(ms)', 'Recon Mode'], includePositions: POSITION_F };
 // Cardiac phase is set on each recon; with the cardiac toggle on it is compared per series as the set of phases reconstructed.
@@ -101,6 +102,7 @@ function buildProtocols(exp, o) {
           for (const q of SCANO_CORE) add(p + q, r[q]);
           if (o.includeDirection) add(p + 'Direction', r.Direction);
           if (o.includePositions) for (const q of SCANO_POSITION_F) add(p + q, r[q]);
+          if (o.includeVoice) for (const q of VOICE_F) if (q in r) add(p + q, r[q]);
         });
       } else if (type === 'ContrastPreset') {
         for (const k of SCOUT_EXTRA.ContrastPreset) add(k, s.params[k]);
@@ -315,7 +317,7 @@ const URGENT_RE = /(^|\s)(kV|mA)$|AEC \/ mA|Collimation|Pitch|Rotation time|SURE
    Important = other dose-related settings; Tidy-up = everything else. */
 const isHelical = t => /Helical|vHP/.test(t || '');
 function tierFor(f, type) {
-  if (type === 'Scanogram' || isPositionField(f)) return 'tidy';
+  if (type === 'Scanogram' || isPositionField(f) || VOICE_F.includes(f)) return 'tidy';
   if (/(^|\s)kV$/.test(f) || f === 'AEC / mA' || f === 'mA / AEC preset') return isHelical(type) ? 'urgent' : 'important';
   if (f === 'Collimation' || f === 'Pitch' || f === 'Rotation time (s)' || f === 'type' || SCAN_OPT_FIELDS.has(f)) return NON_DIAG.has(type) ? 'tidy' : 'important';
   return 'tidy';
