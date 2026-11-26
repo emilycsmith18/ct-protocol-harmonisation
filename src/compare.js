@@ -537,14 +537,18 @@ function todoFor(ci, R, rules, probe) {
         const withS = x => x && x.series[si] && x.series[si].recons;
         const pc = R.pair && (R.pair.rows.get(r.rowKey) || []);
         const pool = !pc ? all : R.pair.refIdx >= 0 ? [pc[R.pair.refIdx]].filter(withS) : pc.filter(withS);
-        const have = new Map();
-        pool.forEach(x => new Set(x.series[si].recons.map(eqKey)).forEach(k => have.set(k, (have.get(k) || 0) + 1)));
-        const mineKeys = new Set(s.recons.map(eqKey));
-        for (const [k, n] of have) {
-          if (mineKeys.has(k) || n * 2 < pool.length || !peers.some(([x]) => x.series[si].recons.some(q => eqKey(q) === k))) continue;
+        // Counted, so a scanner with one 0.5 mm Volume recon where most have two (e.g. one changed to 0.5 SR mm) is listed.
+        const cnt = (recs, k) => recs.filter(q => eqKey(q) === k).length;
+        const keys = new Set(); pool.forEach(x => x.series[si].recons.forEach(q => keys.add(eqKey(q))));
+        for (const k of keys) {
+          if (!peers.some(([x]) => x.series[si].recons.some(q => eqKey(q) === k))) continue;
+          const need = pool.map(x => cnt(x.series[si].recons, k)).sort((a, b) => b - a)[Math.ceil(pool.length / 2) - 1] || 0; // at least half have this many
+          const mineN = cnt(s.recons, k);
+          if (mineN >= need) continue;
           const [rt, th] = k.split('|');
           const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => mmT(m.get('Slice Thickness (mm)') || '?'));
-          items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`, mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: `${mmT(th)} ${rt}`.trim() }); found++;
+          items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`,
+            mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: mineN ? `${need} \u00d7 ${mmT(th)} ${rt} (this scanner has ${mineN})` : `${mmT(th)} ${rt}`.trim() }); found++;
         }
       }
       const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;

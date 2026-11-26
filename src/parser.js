@@ -148,6 +148,9 @@ function parseEP(text) {
       const cur = st.headers[depth];
       if (cur && cur.length === 1 && cur[0] === '__MV__') return;
       st.headers[depth] = hdr;
+      // SEMAR / BHC come in their own table with one row per recon, in the same order as the Reconstruction table above.
+      if (hdr[0] === 'Reconstruction') st.reconStart = st.series.recons.length;
+      if (hdr[0] === 'SEMAR') st.semarRow = 0;
       return;
     }
     if (tds.length && !ths.length) {
@@ -163,7 +166,7 @@ function parseEP(text) {
       const s = st.series;
       if (s.type === 'Scanogram') s.scanogram.push(rec);
       else if (hdr[0] === 'Reconstruction') s.recons.push(rec);
-      else if (hdr[0] === 'SEMAR' && s.recons.length && st.mode === 'recon') Object.assign(s.recons[s.recons.length - 1], rec);
+      else if (hdr[0] === 'SEMAR' && s.recons.length && st.mode === 'recon') Object.assign(s.recons[(st.reconStart || 0) + (st.semarRow++ || 0)] || s.recons[s.recons.length - 1], rec);
       else if (st.mode === 'recon' && s.recons.length) Object.assign(s.recons[s.recons.length - 1], rec);
       else Object.assign(s.params, rec);
     }
