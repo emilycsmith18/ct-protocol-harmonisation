@@ -120,12 +120,17 @@ function readEntry(entry, path) {
     } else res([]);
   });
 }
+// The whole window accepts dropped files and folders, not just the drop box (which is hidden once the Exports panel collapses).
 const drop = $('drop');
-['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
-['dragleave', 'drop'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove('over'); }));
-document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('drop', e => e.preventDefault());
-drop.addEventListener('drop', async e => {
+const isFileDrag = e => [...(e.dataTransfer?.types || [])].includes('Files');
+let dragDepth = 0;
+const endDrag = () => { dragDepth = 0; document.body.classList.remove('dragging'); drop.classList.remove('over'); };
+document.addEventListener('dragenter', e => { if (!isFileDrag(e)) return; e.preventDefault(); if (dragDepth++ === 0) { document.body.classList.add('dragging'); drop.classList.add('over'); } });
+document.addEventListener('dragleave', e => { if (isFileDrag(e) && --dragDepth <= 0) endDrag(); });
+document.addEventListener('dragover', e => { if (!isFileDrag(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.addEventListener('drop', async e => {
+  if (!isFileDrag(e)) return;
+  e.preventDefault(); endDrag();
   const items = [...(e.dataTransfer.items || [])];
   const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
   let got = [];

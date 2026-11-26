@@ -53,6 +53,7 @@ header.top .supports .lab { font: 500 0.66rem/1 var(--f-body); text-transform: u
 /* Drop zone */
 .drop { border: 1.5px dashed var(--line-strong); border-radius: var(--r); padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; background: var(--sunk); transition: border-color .15s, background .15s; }
 .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+body.dragging::after { content: 'Drop exports or folders to add them'; position: fixed; inset: 10px; z-index: 1000; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--accent); border-radius: var(--r); background: color-mix(in srgb, var(--accent-soft) 85%, transparent); color: var(--accent); font-family: var(--f-display); font-size: 1.3rem; font-weight: 600; pointer-events: none; }
 .drop .msg { flex: 1 1 280px; min-width: 0; }
 .drop .msg strong { font-family: var(--f-display); font-size: 1.05rem; font-weight: 600; display: block; }
 .btn { border: 1px solid var(--line-strong); background: var(--surface); padding: 7px 12px; border-radius: var(--r); font-weight: 500; }
