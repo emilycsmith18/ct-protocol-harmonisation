@@ -19,8 +19,12 @@ const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Intermittent
 const POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3'];
 const SCAN_OPTS = { includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
   includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'],
-  includeCardiac: ['ECG Mode', 'Phase', 'Heart Rate(bpm)', 'Beat', 'Time Resolution(ms)'], includePositions: POSITION_F };
-const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat());
+  includeCardiac: ['ECG Mode', 'Phase', 'Heart Rate(bpm)', 'Beat', 'Time Resolution(ms)', 'Recon Mode'], includePositions: POSITION_F };
+// Cardiac phase is set on each recon; with the cardiac toggle on it is compared per series as the set of phases reconstructed.
+const RECON_CARDIAC_F = 'Recon cardiac phase';
+const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat().concat(RECON_CARDIAC_F));
+// vHP scans export one pitch per phase (e.g. Standard/Detail) under their own field name; it is their Pitch.
+const pitchOf = p => [p.Pitch, p['Pitch Phase1/Phase2/Phase3'], p['Pitch Phase1/Phase2']].find(v => !isNA(v));
 const SCANO_POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)'];
 const isPositionField = f => POSITION_F.some(k => f === k || f.endsWith(' ' + k));
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC', 'D-FOV'];
@@ -99,11 +103,12 @@ function buildProtocols(exp, o) {
         add('kV', s.params.kV);
         add('AEC / mA', resolveMA(s.params, ptype, lookup));
         add('Collimation', s.params.Collimation);
-        add('Pitch', s.params.Pitch);
+        add('Pitch', pitchOf(s.params));
         add('Rotation time (s)', s.params['Rotation time (s)']);
         if (SCOUT_EXTRA[type]) for (const k of SCOUT_EXTRA[type]) add(k, s.params[k]);
         for (const [opt, keys] of Object.entries(SCAN_OPTS)) if (o[opt]) for (const k of keys) if (k in s.params) add(k, s.params[k]);
         if ((o.reconGroups || []).includes('slices') && !NON_DIAG.has(type)) add('Reformats (MultiView)', mvText(s.multiview));
+        if (o.includeCardiac && s.recons.some(r => 'Cardiac Phase' in r)) add(RECON_CARDIAC_F, [...new Set(s.recons.map(r => cv(r['Cardiac Phase'])).filter(v => v && v !== '***'))].sort().join(' / ') || '***');
       }
       let reconsOut = null;
       if (RK && type !== 'Scanogram') {
@@ -393,7 +398,7 @@ function ruleText(r) {
 }
 const ruleEq = (a, b) => { a = String(a ?? '').trim(); b = String(b ?? '').trim(); const x = parseFloat(a), y = parseFloat(b);
   if (/^-?[\d.]+$/.test(a) && /^-?[\d.]+$/.test(b)) return Math.abs(x - y) < 1e-6; return a.toLowerCase() === b.toLowerCase(); };
-const seriesRaw = (params, setting) => setting === 'mA' ? (cv(params.mA) || cv(params['mA Phase1/Phase2/Phase3']) || cv(params['mA Phase1/Phase2'])) : cv(params[setting]);
+const seriesRaw = (params, setting) => setting === 'mA' ? (cv(params.mA) || cv(params['mA Phase1/Phase2/Phase3']) || cv(params['mA Phase1/Phase2'])) : setting === 'Pitch' ? cv(pitchOf(params)) : cv(params[setting]);
 /* What a rule finds on one protocol of one export: [{where, mine, ok}] (series and scout rules only). */
 function ruleCheck(r, exp, proto) {
   const ex = exp.exams[proto.ei]; const out = []; if (!ex) return out;
