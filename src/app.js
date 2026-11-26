@@ -285,7 +285,8 @@ function renderSettings() {
   $('optChild').checked = !S.settings.excludeChild; $('optTrauma').checked = !S.settings.excludeTrauma; $('optSubtraction').checked = !S.settings.excludeSubtraction; $('optNonClin').checked = !S.settings.excludeNonClinical;
   $('optScouts').checked = !!S.settings.includeScouts; $('optBolus').checked = !!S.settings.includeBolus; $('optContrast').checked = !!S.settings.includeContrast;
   optCounts();
-  RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optTiming').checked = !!S.settings.includeTiming; $('optDirection').checked = !!S.settings.includeDirection; $('optCFOV').checked = !!S.settings.includeCFOV; $('optCardiac').checked = !!S.settings.includeCardiac; $('optPositions').checked = !!S.settings.includePositions; $('optVoice').checked = !!S.settings.includeVoice; $('optSureIQ').checked = !!S.settings.includeSureIQ;
+  RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optTiming').checked = !!S.settings.includeTiming; $('optDirection').checked = !!S.settings.includeDirection; $('optCFOV').checked = !!S.settings.includeCFOV; $('optCardiac').checked = !!S.settings.includeCardiac; $('optPositions').checked = !!S.settings.includePositions; $('optVoice').checked = !!S.settings.includeVoice;
+  moreOptsBadge();
 }
 function optCounts() {
   const names = { t: new Set(), s: new Set(), q: new Set(), c: new Set() };
@@ -322,9 +323,19 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice'], ['optSureIQ', 'includeSureIQ']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
+/* 'More options': less used toggles in a menu. Its button counts the ones changed from their default, so a hidden
+   option that changes the results isn't missed. */
+const MORE_DEFAULT = { optSubtraction: true, optNonClin: false, optTiming: false, optDirection: false, optPositions: false, optVoice: false, optReconDfov: false };
+function moreOptsBadge() {
+  const n = Object.entries(MORE_DEFAULT).filter(([id, d]) => $(id).checked !== d).length;
+  $('moreOn').textContent = n ? `(${n} changed)` : '';
+  $('moreOpts').classList.toggle('changed', n > 0);
+}
+document.addEventListener('click', e => { const d = $('moreOpts'); if (d.open && !d.contains(e.target)) d.open = false; });
+document.addEventListener('keydown', e => { const d = $('moreOpts'); if (e.key === 'Escape' && d.open) { d.open = false; d.querySelector('summary').focus(); } });
 
 /* ---------- dashboard ---------- */
 const CORE_NOTE = '<small class="core">Always compared: series type, kV, mA / SureExposure, collimation, pitch and rotation time, plus any options ticked above.</small>';
@@ -364,7 +375,12 @@ $('bars').addEventListener('click', e => { const b = e.target.closest('button.ur
 const TIERS = [['urgent', 'Urgent', 'SD (noise target) more than 20% different from most scanners'], ['important', 'Important', 'Other dose-related settings (pitch, rotation time, collimation, non-helical kV/mA, series type) and every other SureExposure / SureIQ preset setting'], ['tidy', 'Tidy-up', 'All renames and spelling fixes (protocols and presets), reconstruction settings, missing or extra protocols, SPRs, workflow. SureStart / bolus-tracking series: kV and mA only']];
 function todoIdx() { const R = S.result; if (focusOn()) return S.focus; let i = R.preps.findIndex(p => p.exp.id === S.settings.todo); return i < 0 ? 0 : i; }
 const TIER_NAME = { urgent: 'Urgent', important: 'Important', tidy: 'Tidy-up' };
-const activeAreas = () => AREAS.filter(a => a[0] !== 'iq' || S.settings.includeSureIQ);
+// SureExposure (on by default) and SureIQ (off by default) preset lists are switched on and off by the review list itself.
+const AREA_ON = { se: () => !S.settings.excludeSE, iq: () => !!S.settings.includeSureIQ };
+const AREA_TOG = { se: ['excludeSE', true, 'SureExposure preset differences on the review lists'], iq: ['includeSureIQ', false, 'SureIQ preset differences, and recon SureIQ differences, on the review lists'] };
+const areaOn = a => !AREA_ON[a] || AREA_ON[a]();
+const activeAreas = () => AREAS.filter(a => areaOn(a[0]));
+const areaTog = a => { const t = AREA_TOG[a]; return t ? `<label class="tog mini" title="${t[2]}"><input type="checkbox" data-area="${a}" ${areaOn(a) ? 'checked' : ''}><span>${areaOn(a) ? 'Shown' : 'Not shown'}</span></label>` : ''; };
 const AREAS = [['se', 'SureExposure presets', 'Change in the SureExposure tables. Changing a preset changes every protocol that uses it.'],
   ['iq', 'SureIQ presets', 'Change in the SureIQ tables. Changing a preset changes every protocol that uses it.'],
   ['protocol', 'Protocols', 'Change in the individual exam plans, grouped by protocol. Urgent protocols first.']];
@@ -381,9 +397,10 @@ function renderTodo() {
   const items = S.todos[ci];
   const counts = TIERS.map(([k, n]) => `<span class="tc ${k}">${n} <b>${items.filter(x => x.tier === k).length}</b></span>`).join('');
   const dec = items.filter(x => x.kind === 'Needs a decision').length;
-  const sections = activeAreas().map(([a, title, note]) => {
+  const sections = AREAS.map(([a, title, note]) => {
+    if (!areaOn(a)) return `<div class="area"><div class="areahead"><h3>${title}</h3><span class="muted">Left out of the review list</span>${areaTog(a)}</div></div>`;
     const its = items.filter(x => x.area === a);
-    if (!its.length) return `<div class="area"><div class="areahead"><h3>${title}</h3><span class="muted">Nothing to change</span></div></div>`;
+    if (!its.length) return `<div class="area"><div class="areahead"><h3>${title}</h3><span class="muted">Nothing to change</span>${areaTog(a)}</div></div>`;
     const tc = TIERS.map(([k, n]) => { const c = its.filter(x => x.tier === k).length; return c ? `<span class="pill p-${k}">${c} ${n}</span>` : ''; }).join(' ');
     let body = '';
     const groups = new Map();
@@ -398,11 +415,11 @@ function renderTodo() {
       const head = k ? `<a class="pl" data-k="${esc(k)}" tabindex="0">${esc(g)}</a>` : seKey ? `<a class="pl sejump" data-sek="${esc(seKey)}" tabindex="0" title="Show in the SureExposure comparison">${esc(g)}</a>` : esc(g);
       body += `<tr class="grouphead"><th colspan="6">${head} <span class="muted" style="font-weight:400">· ${xs.length} change${xs.length > 1 ? 's' : ''}</span>${usedTxt(a0, xs[0])}</th></tr>` + xs.map(todoRow).join('');
     }
-    return `<div class="area"><div class="areahead"><h3>${title}</h3><span>${tc}</span></div><p class="note" style="margin:2px 0 6px">${note}</p>
+    return `<div class="area"><div class="areahead"><h3>${title}</h3><span>${tc}</span>${areaTog(a)}</div><p class="note" style="margin:2px 0 6px">${note}</p>
       <div class="tablebox"><table class="todo"><thead><tr><th>Priority</th><th>${a === 'protocol' ? 'Series' : 'Preset'}</th><th>Setting</th><th>This scanner</th><th></th><th>${refLabel() ? esc(refLabel()) : 'Most scanners'}</th></tr></thead><tbody>${body}</tbody></table></div></div>`;
   }).join('');
   $('todoBody').innerHTML = `<div class="tiercounts">${counts}${dec ? `<span class="tc">Needs a decision <b>${dec}</b></span>` : ''}<span class="tc">Total <b>${items.length}</b></span></div>
-    <div class="tiers" style="margin-top:12px">${items.length ? sections : '<div class="empty"><strong>No differences</strong><span>' + (S.result.refIdx === ci ? 'This is the reference scanner: the other scanners are compared with it.' : 'This scanner matches ' + (refLabel() ? esc(refLabel()) : 'the majority') + ' on every compared setting.') + '</span></div>'}</div>`;
+    <div class="tiers" style="margin-top:12px">${items.length || AREAS.some(([a]) => !areaOn(a)) ? sections : '<div class="empty"><strong>No differences</strong><span>' + (S.result.refIdx === ci ? 'This is the reference scanner: the other scanners are compared with it.' : 'This scanner matches ' + (refLabel() ? esc(refLabel()) : 'the majority') + ' on every compared setting.') + '</span></div>'}</div>`;
 }
 function usedTxt(area, x) {
   if (area !== 'se' && area !== 'iq') return '';
@@ -417,6 +434,7 @@ function todoRow(x) {
   return `<tr><td><span class="pill p-${x.tier}">${TIER_NAME[x.tier]}</span></td><td class="kind" style="white-space:nowrap">${where}</td><td>${esc(x.param || x.kind)}${x.param ? `<div class="kind">${esc(x.kind)}</div>` : ''}</td>
     <td class="v">${x.mine === '' ? '<span class="muted">Not set</span>' : esc(prettify(x.param, x.mine)) + (x.sdMine ? ` <span class="muted">(SD ${esc(x.sdMine)})</span>` : '')}</td><td class="arrow">→</td><td class="v">${target}</td></tr>`;
 }
+$('todoBody').addEventListener('change', e => { const c = e.target.closest('input[data-area]'); if (!c) return; const [k, inv] = AREA_TOG[c.dataset.area]; S.settings[k] = inv ? !c.checked : c.checked; changed(); });
 $('todoSel').onchange = e => { S.settings.todo = e.target.value; saveSettings(); renderTodo(); };
 $('todoBody').addEventListener('click', e => { const a = e.target.closest('a.pl'); if (a) { addPick(a.dataset.k); unfold('cmpPanel').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
 $('copyTodo').onclick = async () => {
@@ -448,7 +466,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null, opt.excludeSE ? 'No SureExposure presets' : null, opt.includeSureIQ ? 'SureIQ' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));
@@ -743,7 +761,7 @@ function seNameRows() {
   const rows = seRows();
   // renames inferred from usage (same logic as the to-do list)
   const renTo = R.preps.map(() => new Map()), renFrom = R.preps.map(() => new Set());
-  (S.todos || []).forEach((t, i) => (t || []).forEach(x => { if (x.area === 'se' && x.kind === 'Rename preset') { const to = x.ptype + '|' + pkey(x.target), from = x.ptype + '|' + pkey(x.mine); renTo[i].set(to, x.mine); renFrom[i].add(from); } }));
+  (S.seTodos || S.todos || []).forEach((t, i) => (t || []).forEach(x => { if (x.area === 'se' && x.kind === 'Rename preset') { const to = x.ptype + '|' + pkey(x.target), from = x.ptype + '|' + pkey(x.mine); renTo[i].set(to, x.mine); renFrom[i].add(from); } }));
   // likely matches: same patient type, group, first word and numbers (e.g. weight bands "14-22kg" vs "14kg - 22kg")
   const sig = r => { const n = (r.label.match(/\d+(\.\d+)?/g) || []).join(','); const w = (pkey(r.label.replace(new RegExp('^' + r.group.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*', 'i'), '')).match(/^[a-z]+/) || [''])[0]; return n ? r.ptype + '|' + r.group + '|' + w + '|' + n : null; };
   const commonRows = rows.filter(r => r.cells.filter(Boolean).length * 2 >= N);
@@ -1249,6 +1267,8 @@ function renderAll() {
   S.todos = S.result && S.result.preps.length >= 2 ? S.result.preps.map((p, i) => todoVsRef(i, S.result, rulesOn(), S.opts)) : [];
   if (S.settings.excludeChild) S.todos = S.todos.map(t => t.filter(x => x.ptype !== 'Child' && !(x.area === 'iq' && PAED_RE.test((x.name || '') + ' ' + (x.target || ''))))); // paediatric toggled out
   if (!S.settings.includeSureIQ) S.todos = S.todos.map(t => t.filter(x => x.area !== 'iq' && !/: SureIQ$/.test(x.param || ''))); // SureIQ toggled out
+  S.seTodos = S.todos; // the SureExposure table lines renamed presets up from these, whether or not the review list shows them
+  if (S.settings.excludeSE) S.todos = S.todos.map(t => t.filter(x => x.area !== 'se')); // SureExposure toggled out
   VOLS = volVariants();
   // a scanner that has the volume version doesn't need the plain one: drop that 'Missing protocol' item
   S.todos.forEach((t, i) => { for (let j = t.length - 1; j >= 0; j--) { const x = t[j]; if ((x.kind === 'Missing protocol' && x.rowKey && VOLS.base.has(x.rowKey) && VOLS.base.get(x.rowKey).has(i)) || (x.kind === 'Uncommon protocol' && VOLS.has(x.rowKey))) t.splice(j, 1); } });

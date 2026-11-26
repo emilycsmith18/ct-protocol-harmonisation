@@ -280,6 +280,16 @@ table.matrix tr.grp th { background: var(--sunk); font: 600 .8rem/1.3 var(--f-di
 .tog input:checked + span { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 500; }
 .tog input:checked + span::before { content: "\2713  "; }
 .tog input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.moreopts { position: relative; }
+.moreopts > summary { list-style: none; cursor: pointer; border: 1px dashed var(--line-strong); border-radius: 999px; padding: 4px 11px; font-size: .84rem; color: var(--muted); background: var(--surface); user-select: none; }
+.moreopts > summary::-webkit-details-marker { display: none; }
+.moreopts > summary::after { content: " \25BE"; }
+.moreopts[open] > summary::after { content: " \25B4"; }
+.moreopts > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.moreopts.changed > summary { border-style: solid; border-color: var(--accent); color: var(--ink, inherit); font-weight: 500; }
+.morepanel { position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; display: grid; gap: 10px; padding: 12px; min-width: 300px; max-width: min(92vw, 440px); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); }
+.areahead .tog.mini { margin-left: auto; align-self: center; }
+.areahead .tog.mini span { padding: 2px 9px; font-size: .78rem; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
 
 .seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r); overflow: hidden; }
