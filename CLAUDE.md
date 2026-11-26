@@ -14,7 +14,7 @@ Unless Em explicitly asks for something different:
 6. Commit with a concise message and push `main`.
 7. Do not ask Em to perform deployment steps. Tell her what changed and what was checked.
 
-Builds and releases run on GitHub Actions (`.github/workflows/build.yml`). `npm run build` produces one self-contained file, `dist/ct-protocol-harmonisation.html` (scripts, styles, parser worker and fonts inlined). Each published GitHub release attaches that file for download; the online version is GitHub Pages, deployed from releases once the `PAGES_ENABLED` repository variable is `true`. There is no Docker build and `dist/` is not committed. A push to `main` does not update the online version; a release does.
+Builds and releases run on GitHub Actions (`.github/workflows/build.yml`). `npm run build` produces one self-contained file, `dist/ct-protocol-harmonisation.html` (scripts, styles, parser worker and fonts inlined). Each published GitHub release attaches that file for download; the online version is GitHub Pages, deployed from releases once the `PAGES_ENABLED` repository variable is `true`. There is no Docker build and `dist/` is not committed. A push to `main` does not update the online version; a release does. The version shown in the app comes from the Git tag at build time (`git describe`), so a release tagged `v0.2.0` shows `v0.2.0`; keep `package.json`'s version in step with the latest release.
 
 Do not make Em perform Git or deployment steps manually.
 

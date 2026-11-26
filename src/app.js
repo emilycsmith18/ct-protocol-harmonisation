@@ -18,7 +18,8 @@ const PAGE_HTML = (() => {
   c.querySelector('#savedSet')?.remove();
   return '<!doctype html>\n' + c.outerHTML;
 })();
-let viewingSaved = false; // opened from a saved comparison: don't overwrite this browser's own settings
+let viewingSaved = false;
+const APP_VERSION = document.getElementById('appVersion')?.textContent || ''; // set at build time; recorded in saved comparisons and reports // opened from a saved comparison: don't overwrite this browser's own settings
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (v, d = 1) => (v == null || isNaN(v) ? '–' : v.toFixed(d));
 const int = n => Number(n).toLocaleString('en-GB');
@@ -255,7 +256,7 @@ $('saveSet').addEventListener('click', e => {
   const xs = S.exports.filter(x => x.status === 'ok').map(({ status, error, ...rest }) => rest);
   if (!xs.length) return;
   const savedAt = new Date().toISOString();
-  const json = JSON.stringify({ app: 'ct-protocol-compare', version: 1, savedAt, exports: xs, settings: S.settings })
+  const json = JSON.stringify({ app: 'ct-protocol-compare', version: 1, appVersion: APP_VERSION, savedAt, exports: xs, settings: S.settings })
     .replace(/</g, '\\u003c');
   const tag = `<script type="application/json" id="savedSet">${json}<` + `/script>`;
   const i = PAGE_HTML.lastIndexOf('</body>');
@@ -511,7 +512,7 @@ li.ticked .body{opacity:1}body.hidedone li.ticked{display:list-item}.keep{page-b
 .grp{margin:5px 0;padding:6px 10px;border-radius:4px}label{padding:4px 0;gap:9px}.box{width:15px;height:15px;border-width:1.5px;border-radius:3px}input:checked+.box::after{font-size:11px}h3{font-size:10pt}.chg{font-size:8.5pt}.kind,.used{font-size:7.5pt}header{padding:10px 12px}h1{font-size:18pt}section{margin-top:12px}}
 </style></head><body><div class="wrap">
 <header><div class="eyebrow">CT harmonisation review list · Canon Aquilion</div><h1>${esc(exp.label)}${exp.phase ? ' <span class="mut" style="font-size:.6em">' + esc(exp.phase) + '</span>' : ''}</h1>
-<div class="meta">${esc(exp.model || '')}${exp.software ? ' · ' + esc(exp.software) : ''}${exp.date ? ' · export ' + esc(exp.date) : ''}<br>${refLabel() ? 'Compared with the reference scanner, ' + esc(refLabel()) : 'Compared with the majority of ' + others.length + ' other scanners: ' + esc(others.join(', '))}<br>Included: ${incl.length ? esc(incl.join(', ')) : 'standard (User protocols, diagnostic acquisition)'} · generated ${today}</div>
+<div class="meta">${esc(exp.model || '')}${exp.software ? ' · ' + esc(exp.software) : ''}${exp.date ? ' · export ' + esc(exp.date) : ''}<br>${refLabel() ? 'Compared with the reference scanner, ' + esc(refLabel()) : 'Compared with the majority of ' + others.length + ' other scanners: ' + esc(others.join(', '))}<br>Included: ${incl.length ? esc(incl.join(', ')) : 'standard (User protocols, diagnostic acquisition)'} · generated ${today} · CT Protocol Compare ${esc(APP_VERSION)}</div>
 <div class="counts">${cnt('urgent') ? `<span class="u">Urgent <b>${cnt('urgent')}</b></span>` : ''}<span class="i">Important <b>${cnt('important')}</b></span><span>Tidy-up <b>${cnt('tidy')}</b></span><span>Total <b>${items.length}</b></span></div>
 <div class="prog"><span><b id="done">0</b> of ${items.length} done</span><span class="track"><span id="bar" style="display:block"></span></span></div>
 <label class="tools" style="padding:0"><input type="checkbox" id="hide" style="position:static;opacity:1"> Hide ticked items</label>
@@ -981,7 +982,7 @@ function seGridHTML() {
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body><div class="wrap">
 <div class="exphead"><div class="eyebrow">Canon Aquilion · CT Protocol Compare</div><h1>SureExposure presets across scanners</h1>
-<div class="meta">${esc(scanners)}<br>${esc(f)} · generated ${today}</div></div>
+<div class="meta">${esc(scanners)}<br>${esc(f)} · generated ${today} · CT Protocol Compare ${esc(APP_VERSION)}</div></div>
 <section class="panel" id="sePanel"><h2>Names</h2><div id="seSummary">${strip(names.sum)}</div><div class="countline">${esc(names.count)}</div><div id="seBody">${names.body}</div></section>
 <section class="panel pb" id="sePanel2"><h2>Settings</h2><p class="note" style="margin:0">Each cell: SD · XY modulation · min–max mA · reference thickness · SureIQ target. Highlighted values differ from most scanners that have the preset.</p><div class="countline">${esc(sett.count)}</div><div id="seBody">${sett.body}</div></section>
 </div></body></html>`;
