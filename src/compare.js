@@ -537,7 +537,7 @@ function todoFor(ci, R, rules, probe) {
       const eqKey = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
       const shown = (r, k) => { const z = r.fields.find(q => q[0] === k); return z ? (z[2] || z[1]) : ''; };
       const mmT = v => (v && !/mm$/.test(v) ? v + ' mm' : v); // exports give thickness as '1.0 mm'
-      const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
+      const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') !== '***' && m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
       const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
       const repair = new Map(); // recon on this scanner -> the recon set (type|thickness) it is compared as
       if (((R.opts || {}).reconGroups || []).includes('slices')) {
@@ -815,8 +815,11 @@ function todoVsRef(ci, R, rules, o) {
 }
 
 /* Line up one series' recons across scanners by what they are (type + slice thickness, then the closest settings), not by
-   console order, for side-by-side display. Returns each series with its recon fields renumbered to the shared slots. */
-function alignRecons(list) {
+   console order, for side-by-side display. Returns each series with its recon fields renumbered to the shared slots.
+   pair (the slice thickness / interval toggle): as in the review lists, a scanner lacking a recon that at least half the
+   scanners with this series have (or the reference has; ref = its index in list) has a spare recon of the same type, at a
+   thickness few others have, lined up with it, so a changed slice thickness shows on one row. */
+function alignRecons(list, { pair = false, ref = -1 } = {}) {
   const fm = r => new Map(r.fields);
   const ek = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
   const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
@@ -827,6 +830,20 @@ function alignRecons(list) {
     if (!best) slots.push(best = { ek: ek(r), rep: r, by: new Map() });
     best.by.set(j, r);
   }));
+  if (pair) {
+    const half = Math.ceil(list.filter(s => s && s.recons).length / 2);
+    const common = sl => (ref >= 0 ? sl.by.has(ref) : sl.by.size >= half);
+    const type = sl => sl.ek.split('|')[0];
+    for (const tgt of slots.filter(common)) {
+      list.forEach((s, j) => {
+        if (!s || !s.recons || tgt.by.has(j) || j === ref) return;
+        const spare = slots.filter(sl => sl !== tgt && !common(sl) && sl.by.has(j) && type(sl) === type(tgt))
+          .reduce((b, sl) => (!b || score(tgt.rep, sl.by.get(j)) > score(tgt.rep, b.by.get(j)) ? sl : b), null);
+        if (spare) { tgt.by.set(j, spare.by.get(j)); spare.by.delete(j); }
+      });
+    }
+    for (let n = slots.length - 1; n >= 0; n--) if (!slots[n].by.size) slots.splice(n, 1);
+  }
   slots.sort((a, b) => (a.rep.sortKey < b.rep.sortKey ? -1 : a.rep.sortKey > b.rep.sortKey ? 1 : 0));
   return list.map((s, j) => {
     if (!s || !s.recons) return s;

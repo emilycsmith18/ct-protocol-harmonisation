@@ -649,6 +649,8 @@ function ruleNotes(r, cols) {
     return `<div class="note"><b>Manual rule: ${esc(ruleText(u))}.</b> ${u.allow ? 'Differences in this setting are left off the review lists.' : 'Checked against the rule, not the majority.'} ${parts.join(' · ')}</div>`;
   }).join('');
 }
+// Recons with a changed slice thickness are lined up with the recon they replace, as in the review lists (slice toggle on).
+const reconPairing = () => ((S.result && S.result.opts || {}).reconGroups || []).includes('slices');
 function blockHtml(r) {
   const R = S.result;
   const cols = R.preps.map((p, i) => ({ exp: p.exp, i, c: r.cells[i] })).filter(x => x.c);
@@ -658,7 +660,7 @@ function blockHtml(r) {
   const nS = Math.max(...cols.map(x => x.c.series.length));
   let nDis = 0, html = '';
   for (let si = 0; si < nS; si++) {
-    const ss = alignRecons(cols.map(x => x.c.series[si]));
+    const ss = alignRecons(cols.map(x => x.c.series[si]), { pair: reconPairing(), ref: cols.findIndex(x => x.i === R.refIdx) });
     const types = [...new Set(ss.filter(Boolean).map(s => typeName(s.type)))];
     const labels = [...new Set((FO && ss[dsel[0]] ? [ss[dsel[0]]] : ss).filter(Boolean).map(s => s.label).filter(Boolean))];
     html += `<tr class="series"><th>Series ${si + 1}</th><th colspan="${ncol}">${esc(types.join(' / '))}${labels.length ? ' <span class="muted" style="font-weight:400">' + esc(labels.join(' / ')) + '</span>' : ''}${ss.some(s => !s) ? ' <span class="flag">≠ not on every scanner</span>' : ''}${types.length > 1 ? ' <span class="flag">≠ series type differs</span>' : ''}</th></tr>`;
@@ -1079,7 +1081,7 @@ function diffBrief(R, r, i) {
   const short = v => { v = String(v ?? ''); return v === '' ? '—' : v.length > 28 ? v.slice(0, 27) + '…' : v; };
   const out = [];
   me.series.forEach((s0, si) => {
-    const [s, ...ps] = alignRecons([s0, ...peers.map(c => c.series[si])]); // recons lined up by content, not order
+    const [s, ...ps] = alignRecons([s0, ...peers.map(c => c.series[si])], { pair: reconPairing(), ref: ref ? 1 : -1 }); // recons lined up by content, not order
     const pk = peers.map((c, k) => ({ series: { [si]: ps[k] } }));
     const mine = new Map(s.fields.map(x => [x[0], x])), names = new Set(s.fields.map(x => x[0]));
     pk.forEach(c => (c.series[si] ? c.series[si].fields : []).forEach(x => names.add(x[0])));
