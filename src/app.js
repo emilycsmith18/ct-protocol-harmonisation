@@ -1,6 +1,6 @@
 import {
   alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
-  ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
+  ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
   diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
   cv, fv, isDecub, pkey, scanoView
 } from './compare.js';
@@ -645,8 +645,9 @@ function renderCompare() {
 function ruleNotes(r, cols) {
   return rulesOn().filter(u => u.on !== 'preset' && ruleMatches(u, r.name, r.ptype, '', (r.regions || [])[0])).map(u => {
     const parts = cols.filter(x => !u.scanner || u.scanner.toLowerCase() === x.exp.label.toLowerCase()).map(x => { const rc = ruleCheck({ ...u, scanner: '' }, x.exp, x.c); const ok = rc.length ? rc.every(z => z.ok) : false;
-      return `<span style="color:var(${u.allow ? '--muted' : ok ? '--same' : '--miss'});font-weight:500">${u.allow ? '' : ok ? '✓ ' : '✕ '}${esc(x.exp.label)} ${esc(rc.map(z => z.mine || '—').join('/') || 'none')}</span>`; });
-    return `<div class="note"><b>Manual rule: ${esc(ruleText(u))}.</b> ${u.allow ? 'Differences in this setting are left off the review lists.' : 'Checked against the rule, not the majority.'} ${parts.join(' · ')}</div>`;
+      const free = u.allow || isTol(u);
+      return `<span style="color:var(${free ? '--muted' : ok ? '--same' : '--miss'});font-weight:500">${free ? '' : ok ? '✓ ' : '✕ '}${esc(x.exp.label)} ${esc(rc.map(z => z.mine || '—').join('/') || 'none')}</span>`; });
+    return `<div class="note"><b>Manual rule: ${esc(ruleText(u))}.</b> ${u.allow ? 'Differences in this setting are left off the review lists.' : isTol(u) ? 'Differences within ' + +u.tol + '% of ' + esc(basisName()) + ' are left off the review lists.' : 'Checked against the rule, not the majority.'} ${parts.join(' · ')}</div>`;
   }).join('');
 }
 // Recons with a changed slice thickness are lined up with the recon they replace, as in the review lists (slice toggle on).
@@ -1243,12 +1244,21 @@ function ruleHits(r) {
     n += k; if (k) sc++; });
   return n ? `Matches ${n} ${r.on === 'preset' ? 'preset' : 'protocol'}${n > 1 ? 's' : ''} on ${sc} scanner${sc > 1 ? 's' : ''}` : 'Matches nothing on the loaded scanners';
 }
-function formRule() { return { on: $('rOn').value, match: $('rMatch').value.trim(), ptype: $('rPtype').value, setting: $('rSetting').value, value: $('rValue').value.trim(), allow: $('rAllow').checked, scanner: $('rScanner').value, note: $('rNote').value.trim() }; }
+function formRule() {
+  const mode = $('rMode').value, v = $('rValue').value.trim().replace(/%$/, '').trim();
+  const r = { on: $('rOn').value, match: $('rMatch').value.trim(), ptype: $('rPtype').value, setting: $('rSetting').value, value: mode === 'value' ? v : '', allow: mode === 'allow', scanner: $('rScanner').value, note: $('rNote').value.trim() };
+  if (mode === 'tol') r.tol = v === '' ? '' : +v;
+  return r;
+}
 function fillRuleSettings() { const cur = $('rSetting').value; $('rSetting').innerHTML = RULE_SETTINGS[$('rOn').value].map(([k, t]) => `<option value="${esc(k)}" ${k === cur ? 'selected' : ''}>${esc(t)}</option>`).join(''); }
 function rulePreview() {
-  const r = formRule(); $('rValue').disabled = r.allow;
+  const r = formRule(), mode = $('rMode').value; $('rValue').disabled = r.allow;
+  $('rValueLab').textContent = mode === 'tol' ? 'Allowed difference (%)' : 'Value or condition';
+  $('rValue').placeholder = mode === 'tol' ? 'e.g. 10' : 'e.g. 43, >100, 80-100';
   $('rAdd').disabled = !ruleValid(r);
-  $('rPreview').textContent = ruleValid(r) ? ruleText(r) + ' — ' + ruleHits(r) + '.' : (r.allow ? '' : 'Enter the value the setting must have, or tick Any value allowed.');
+  $('rPreview').textContent = ruleValid(r) ? ruleText(r) + ' — ' + ruleHits(r) + '.'
+    : mode === 'tol' ? 'Enter how far (in %) the setting may differ from most scanners, or from the reference scanner in reference mode, before it is listed.'
+    : mode === 'allow' ? '' : 'Enter a value, or a condition such as >100, <=300, 80-100 or 100 or 120.';
 }
 function renderRules() {
   const rs = S.settings.rules || [];
@@ -1261,8 +1271,8 @@ function renderRules() {
 }
 $('rOn').onchange = () => { fillRuleSettings(); rulePreview(); };
 ['rMatch', 'rValue', 'rNote'].forEach(id => { $(id).oninput = rulePreview; });
-['rPtype', 'rSetting', 'rAllow', 'rScanner'].forEach(id => { $(id).onchange = rulePreview; });
-$('rAdd').onclick = () => { const r = formRule(); if (!ruleValid(r)) return; if (r.allow) r.value = ''; S.settings.rules = (S.settings.rules || []).concat([r]); ['rMatch', 'rValue', 'rNote'].forEach(id => { $(id).value = ''; }); $('rAllow').checked = false; $('rPtype').value = ''; $('rScanner').value = ''; changed(); toast('Rule added'); };
+['rPtype', 'rSetting', 'rMode', 'rScanner'].forEach(id => { $(id).onchange = rulePreview; });
+$('rAdd').onclick = () => { const r = formRule(); if (!ruleValid(r)) return; S.settings.rules = (S.settings.rules || []).concat([r]); ['rMatch', 'rValue', 'rNote'].forEach(id => { $(id).value = ''; }); $('rMode').value = 'value'; $('rPtype').value = ''; $('rScanner').value = ''; changed(); toast('Rule added'); };
 $('rulesList').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; S.settings.rules.splice(+b.dataset.i, 1); changed(); });
 $('ruleForm').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && !$('rAdd').disabled) $('rAdd').click(); });
 

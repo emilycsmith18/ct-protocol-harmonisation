@@ -164,15 +164,15 @@
     </div>
     <p class="note" style="margin:0"><span id="todoIntro">Everything on this scanner that doesn't match what most scanners do.</span> Some differences may be intentional; review each before changing it. <span id="todoUrg">Urgent = SD more than 20% different from most scanners.</span></p>
     <details class="more" id="rulesBox"><summary>Manual rules <span class="muted" id="rulesCount"></span></summary>
-      <p class="note" style="margin:0 0 8px">Rules you set here replace the comparison target on the review lists: a setting can be required to have a fixed value, or allowed to differ. Names match if they contain any of the comma-separated words, in the protocol name or its category. Agreement figures are not changed. Rules are saved in this browser.</p>
+      <p class="note" style="margin:0 0 8px">Rules you set here replace the comparison target on the review lists: a setting can be required to have a value or meet a condition (e.g. <code>120</code>, <code>&gt;100</code>, <code>&lt;=300</code>, <code>80-100</code>, <code>100 or 120</code>), be allowed to differ by up to a percentage from most scanners (or the reference scanner), or be allowed any value. Names match if they contain any of the comma-separated words, in the protocol name or its category. Agreement figures are not changed. Rules are saved in this browser.</p>
       <ul id="rulesList" class="rules"></ul>
       <div class="ruleform" id="ruleForm">
         <label><span class="lab">Applies to</span><select id="rOn"><option value="preset">SureExposure presets</option><option value="series">Protocol series</option><option value="scout">Protocol SPRs</option></select></label>
         <label class="grow"><span class="lab">Name or category contains</span><input type="text" id="rMatch" placeholder="e.g. ECG Cardiac Standard, or extremity, hand"></label>
         <label><span class="lab">Patient</span><select id="rPtype"><option value="">Adult and child</option><option value="Adult">Adult</option><option value="Child">Child</option></select></label>
         <label><span class="lab">Setting</span><select id="rSetting"></select></label>
-        <label><span class="lab">Must be</span><input type="text" id="rValue" placeholder="e.g. 43" size="8"></label>
-        <label class="tog chk"><input type="checkbox" id="rAllow"><span>Any value allowed</span></label>
+        <label><span class="lab">Rule</span><select id="rMode"><option value="value">Must be</option><option value="tol">Within % of comparison target</option><option value="allow">Any value allowed</option></select></label>
+        <label><span class="lab" id="rValueLab">Value or condition</span><input type="text" id="rValue" placeholder="e.g. 43, >100, 80-100" size="16"></label>
         <label><span class="lab">Scanner</span><select id="rScanner"></select></label>
         <label class="grow"><span class="lab">Note (optional)</span><input type="text" id="rNote" placeholder="e.g. agreed at protocol group"></label>
         <button class="btn small primary" id="rAdd" type="button">Add rule</button>

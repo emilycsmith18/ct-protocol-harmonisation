@@ -388,13 +388,46 @@ function seUsage(prep) {
   return used;
 }
 /* ---------- Manual rules: typed by the user, override the majority on the review lists (agreement figures unchanged). ----------
-   rule = { on: 'preset' | 'series' | 'scout', match: 'name, alternative', ptype: '' | 'Adult' | 'Child', setting, value, allow: bool, scanner: '' | label, note } */
+   rule = { on: 'preset' | 'series' | 'scout', match: 'name, alternative', ptype: '' | 'Adult' | 'Child', setting, value, allow: bool,
+            tol: number | undefined, scanner: '' | label, note }
+   value: an exact value, or a condition: >x, >=x, <x, <=x, x-y / x to y (inclusive range), or alternatives joined by "or" / ",".
+   tol: allowed % difference from the comparison target (majority or reference); differences within it leave the review list. */
 const RULE_SETTINGS = {
   preset: [['SD', 'SD'], ['XY-Modulation', 'XY-Modulation'], ['Min mA', 'Min mA'], ['Max mA', 'Max mA'], ['Slice Thickness (mm)', 'Slice thickness (mm)'], ['SUREIQ', 'SureIQ target']],
   series: [['kV', 'kV'], ['mA', 'mA / SureExposure preset'], ['Collimation', 'Collimation'], ['Pitch', 'Pitch'], ['Rotation time (s)', 'Rotation time (s)']],
   scout: [['mA', 'mA (every SPR)'], ['kV', 'kV (every SPR)']] };
 const RULE_ON = { preset: 'SureExposure presets', series: 'Protocol series', scout: 'Protocol SPRs' };
-const ruleValid = r => r && RULE_SETTINGS[r.on] && RULE_SETTINGS[r.on].some(([k]) => k === r.setting) && (r.allow || String(r.value || '').trim() !== '');
+const NUM = '(-?\\d+(?:\\.\\d+)?|-?\\.\\d+)';
+const numOf = v => { const m = String(v ?? '').trim().match(new RegExp('^' + NUM + '\\s*[a-zA-Z%]*$')); return m ? parseFloat(m[1]) : null; };
+/* A rule value -> list of tests (any one passing satisfies the rule), or null if it can't be read. */
+function ruleConds(value) {
+  const terms = String(value ?? '').split(/\s*(?:,|\bor\b|\|)\s*/i).map(t => t.trim()).filter(Boolean);
+  if (!terms.length) return null;
+  const conds = terms.map(t => {
+    t = t.replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/\s+/g, ' ');
+    let m = t.match(new RegExp('^(>=|<=|>|<|=)\\s*' + NUM + '$'));
+    if (m) { const op = m[1], y = parseFloat(m[2]); return { op, y, f: x => x !== null && (op === '>' ? x > y + 1e-9 : op === '<' ? x < y - 1e-9 : op === '>=' ? x >= y - 1e-9 : op === '<=' ? x <= y + 1e-9 : Math.abs(x - y) < 1e-6) }; }
+    m = t.match(new RegExp('^(?:between )?' + NUM + ' ?(?:-|–|to|and) ?' + NUM + '$', 'i'));
+    if (m) { const lo = Math.min(+m[1], +m[2]), hi = Math.max(+m[1], +m[2]); return { op: 'range', lo, hi, f: x => x !== null && x >= lo - 1e-9 && x <= hi + 1e-9 }; }
+    return /^[<>=]/.test(t) ? null : { op: 'eq', v: t };
+  });
+  return conds.every(Boolean) ? conds : null;
+}
+const tolOK = t => t !== '' && t !== null && t !== undefined && isFinite(+t) && +t >= 0;
+const ruleValid = r => r && RULE_SETTINGS[r.on] && RULE_SETTINGS[r.on].some(([k]) => k === r.setting) && (r.allow || (r.tol != null && r.tol !== '' ? tolOK(r.tol) : !!ruleConds(r.value)));
+const isTol = r => !r.allow && r.tol != null && r.tol !== '' && tolOK(r.tol);
+/* How a rule's required value reads, e.g. "≥ 100", "80–100", "100 or 120". */
+const ruleTarget = r => (ruleConds(r.value) || []).map(c => c.op === 'eq' ? c.v : c.op === 'range' ? c.lo + '–' + c.hi : (c.op === '>=' ? '≥' : c.op === '<=' ? '≤' : c.op === '=' ? '' : c.op + ' ') + (c.op === '>=' || c.op === '<=' ? ' ' : '') + c.y).join(' or ');
+/* Does a value meet a rule's required value? Numeric conditions need a number (units such as "mm" are ignored). */
+const ruleMeets = (r, v) => (ruleConds(r.value) || []).some(c => c.op === 'eq' ? ruleEq(v, c.v) : c.f(numOf(v)));
+/* Are two listed values (e.g. "fixed 210 mA" and "fixed 200 mA") the same apart from one number within pct % of the target? */
+function withinPct(mine, target, pct) {
+  const re = new RegExp(NUM), a = String(mine ?? '').trim(), b = String(target ?? '').trim();
+  const ma = a.match(re), mb = b.match(re); if (!ma || !mb) return false;
+  if (a.replace(re, '#').toLowerCase() !== b.replace(re, '#').toLowerCase() || re.test(a.replace(re, '#'))) return false;
+  const x = parseFloat(ma[1]), y = parseFloat(mb[1]);
+  return y === 0 ? x === 0 : Math.abs(x - y) / Math.abs(y) <= +pct / 100 + 1e-9;
+}
 const ruleSetName = r => (RULE_SETTINGS[r.on].find(([k]) => k === r.setting) || [, r.setting])[1].replace(/ \(every (scout|SPR)\)$/, '');
 const ruleTerms = r => String(r.match || '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
 function ruleMatches(r, name, ptype, label, region) {
@@ -405,7 +438,7 @@ function ruleMatches(r, name, ptype, label, region) {
 }
 function ruleText(r) {
   const what = RULE_ON[r.on] + (ruleTerms(r).length ? ' matching ' + String(r.match).split(',').map(t => t.trim()).filter(Boolean).map(t => '“' + t + '”').join(' or ') : ' (all)') + (r.ptype ? ' · ' + r.ptype : '') + (r.scanner ? ' · ' + r.scanner + ' only' : '');
-  return what + ': ' + (r.allow ? 'any ' + ruleSetName(r) + ' allowed' : ruleSetName(r) + ' must be ' + String(r.value).trim()) + (r.note ? ' (' + r.note + ')' : '');
+  return what + ': ' + (r.allow ? 'any ' + ruleSetName(r) + ' allowed' : isTol(r) ? ruleSetName(r) + ' within ' + +r.tol + '% of the comparison target' : ruleSetName(r) + ' must be ' + ruleTarget(r)) + (r.note ? ' (' + r.note + ')' : '');
 }
 const ruleEq = (a, b) => { a = String(a ?? '').trim(); b = String(b ?? '').trim(); const x = parseFloat(a), y = parseFloat(b);
   if (/^-?[\d.]+$/.test(a) && /^-?[\d.]+$/.test(b)) return Math.abs(x - y) < 1e-6; return a.toLowerCase() === b.toLowerCase(); };
@@ -415,24 +448,25 @@ function ruleCheck(r, exp, proto) {
   const ex = exp.exams[proto.ei]; const out = []; if (!ex) return out;
   ex.series.forEach((s, si) => {
     const type = s.type.replace(/^GG_/, '');
-    if (r.on === 'scout') { if (type === 'Scanogram') s.scanogram.forEach(q => { const v = cv(q[r.setting]); out.push({ si, angle: cv(q['Scano angle']), where: 'SPR at ' + cv(q['Scano angle']) + '°', mine: v, ok: r.allow || ruleEq(v, r.value) }); }); }
-    else if (r.on === 'series' && !NON_DIAG.has(type)) { const v = seriesRaw(s.params, r.setting); if (v === '' && r.setting !== 'kV' && r.setting !== 'mA') return; out.push({ si, type, where: type, mine: v, ok: r.allow || ruleEq(v, r.value) }); }
+    if (r.on === 'scout') { if (type === 'Scanogram') s.scanogram.forEach(q => { const v = cv(q[r.setting]); out.push({ si, angle: cv(q['Scano angle']), where: 'SPR at ' + cv(q['Scano angle']) + '°', mine: v, ok: r.allow || isTol(r) || ruleMeets(r, v) }); }); }
+    else if (r.on === 'series' && !NON_DIAG.has(type)) { const v = seriesRaw(s.params, r.setting); if (v === '' && r.setting !== 'kV' && r.setting !== 'mA') return; out.push({ si, type, where: type, mine: v, ok: r.allow || isTol(r) || ruleMeets(r, v) }); }
   });
   return out;
 }
-const ruleKind = r => 'Manual rule' + (r.note ? ': ' + r.note : r.allow ? ': any value allowed' : '');
+const ruleKind = r => 'Manual rule' + (r.note ? ': ' + r.note : r.allow ? ': any value allowed' : isTol(r) ? ': within ' + +r.tol + '%' : '');
 function applyRules(items, ci, R, rules, on) {
   const exp = R.preps[ci].exp, label = exp.label;
   for (const r of rules) {
     if (r.on !== on) continue;
     if (r.scanner && String(r.scanner).toLowerCase() !== String(label || '').toLowerCase()) continue;
+    const tol = isTol(r);
     if (on === 'preset') {
       const isSet = p => r.setting === 'SUREIQ' ? (p === 'SUREIQ' || p === 'SureIQ target') : p === r.setting;
       for (const [, v] of normPresets(exp, 'se')) {
         if (!ruleMatches(r, v.label, v.ptype, label)) continue;
-        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.area === 'se' && x.ptype === v.ptype && pkey(x.name) === pkey(v.label) && isSet(x.param || '')) items.splice(i, 1); }
+        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.area === 'se' && x.ptype === v.ptype && pkey(x.name) === pkey(v.label) && isSet(x.param || '') && (!tol || withinPct(x.mine, x.target, r.tol))) items.splice(i, 1); }
         const mine = cv(v.rec[r.setting]);
-        if (!r.allow && !ruleEq(mine, r.value)) items.push({ area: 'se', ptype: v.ptype, name: v.label, occ: 1, rowKey: null, series: '', seriesType: 'AEC preset', tier: 'important', kind: ruleKind(r), rule: true, param: r.setting === 'SUREIQ' ? 'SureIQ target' : r.setting, mine: mine || '(blank)', target: String(r.value).trim() });
+        if (!r.allow && !tol && !ruleMeets(r, mine)) items.push({ area: 'se', ptype: v.ptype, name: v.label, occ: 1, rowKey: null, series: '', seriesType: 'AEC preset', tier: 'important', kind: ruleKind(r), rule: true, param: r.setting === 'SUREIQ' ? 'SureIQ target' : r.setting, mine: mine || '(blank)', target: ruleTarget(r) });
       }
       continue;
     }
@@ -440,11 +474,11 @@ function applyRules(items, ci, R, rules, on) {
       if (!ruleMatches(r, p.name, p.ptype, label, p.region)) continue;
       if (on === 'series') {
         const hit = x => x.seriesType !== 'Scanogram' && !NON_DIAG.has(x.seriesType) && (r.setting === 'kV' ? /(^|\s)kV$/.test(x.param || '') : r.setting === 'mA' ? /AEC \/ mA|mA \/ AEC preset/.test(x.param || '') : x.param === r.setting);
-        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.area !== 'se' && x.area !== 'iq' && hit(x)) items.splice(i, 1); }
-        if (!r.allow) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'important', kind: ruleKind(r), rule: true, series: (p.series.findIndex(q => q.si === z.si) + 1) || z.si + 1, seriesType: z.type, param: ruleSetName(r), mine: z.mine || '(blank)', target: String(r.value).trim() }));
+        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.area !== 'se' && x.area !== 'iq' && hit(x) && (!tol || withinPct(x.mine, x.target, r.tol))) items.splice(i, 1); }
+        if (!r.allow && !tol) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'important', kind: ruleKind(r), rule: true, series: (p.series.findIndex(q => q.si === z.si) + 1) || z.si + 1, seriesType: z.type, param: ruleSetName(r), mine: z.mine || '(blank)', target: ruleTarget(r) }));
       } else {
-        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.seriesType === 'Scanogram' && new RegExp('(^|\\s)' + r.setting + '$').test(x.param || '')) items.splice(i, 1); }
-        if (!r.allow) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'tidy', kind: ruleKind(r), series: '', seriesType: 'Scanogram', param: 'SPR at ' + z.angle + '°: ' + r.setting, mine: z.mine || '(blank)', target: String(r.value).trim() + ' (rule)' }));
+        for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.seriesType === 'Scanogram' && new RegExp('(^|\\s)' + r.setting + '$').test(x.param || '') && (!tol || withinPct(x.mine, x.target, r.tol))) items.splice(i, 1); }
+        if (!r.allow && !tol) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'tidy', kind: ruleKind(r), series: '', seriesType: 'Scanogram', param: 'SPR at ' + z.angle + '°: ' + r.setting, mine: z.mine || '(blank)', target: ruleTarget(r) + ' (rule)' }));
       }
     }
   }
@@ -853,4 +887,4 @@ function alignRecons(list, { pair = false, ref = -1 } = {}) {
   });
 }
 
-export { alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
+export { alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };

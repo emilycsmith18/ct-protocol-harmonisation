@@ -90,7 +90,13 @@ Rules can target:
 - protocol series
 - protocol SPRs
 
-They can require a particular value or explicitly allow any value. Rules are stored in the user's browser and do not change the headline agreement figures.
+A rule can:
+
+- require a value or a condition: an exact value (`120`, `Standard`), `>x`, `>=x`, `<x`, `<=x`, an inclusive range (`80-100`, `80 to 100`, `between 80 and 100`), or alternatives joined by `or` or commas (`100 or 120`). Numeric conditions need a number (units such as `mm` are ignored), so a SureExposure preset name in the mA field does not meet `<300`. A setting that doesn't meet the rule is listed as a Manual rule item;
+- allow a percentage difference from the comparison target (most scanners, or the reference scanner in reference mode): a difference within that percentage is left off the review list, and a larger one is listed as usual. This applies only where both values are the same apart from one number (e.g. `fixed 210 mA` and `fixed 200 mA`, or SD `2.41` and `1.85`); other differences, such as a different preset name or a tie, stay listed;
+- explicitly allow any value.
+
+Series rules apply to diagnostic series, not monitoring scans. Rules are stored in the user's browser and do not change the headline agreement figures.
 
 ## Guardrails for changes
 
