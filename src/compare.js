@@ -27,11 +27,14 @@ const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat().concat(RECON_CAR
 const pitchOf = p => [p.Pitch, p['Pitch Phase1/Phase2/Phase3'], p['Pitch Phase1/Phase2']].find(v => !isNA(v));
 const SCANO_POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)'];
 const isPositionField = f => POSITION_F.some(k => f === k || f.endsWith(' ' + k));
-const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC', 'D-FOV'];
+const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC', 'D-FOV', 'Start Position (mm)', 'End Position (mm)'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
 const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], artefact: ['SEMAR', 'BHC', 'OSR'], slices: ['Slice interval (mm)'], dfov: ['D-FOV'] };
-const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); return g.length ? s : null; };
+// Recon start/end positions go with the scan range/positions toggle (off by default: usually set per patient). Recon range
+// is not compared: it follows from start and end.
+const RECON_POSITION_F = ['Start Position (mm)', 'End Position (mm)'];
+const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); if (o.includePositions) RECON_POSITION_F.forEach(f => s.add(f)); return g.length ? s : null; };
 const SCANO_CORE = ['kV', 'mA'];
 
 function nkeyName(n) { return n.toLowerCase().split(' with ').join('+').replace(/[^a-z0-9+<>]/g, ''); }
@@ -358,7 +361,7 @@ function presetNameItem(items, area, v, peers, labelOf, seriesType) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
-const RECON_LISTED = RECON_SIG.concat('BHC', 'OSR', 'Slice interval (mm)', 'D-FOV'); // each only present when its toggle is on
+const RECON_LISTED = RECON_SIG.concat('BHC', 'OSR', 'Slice interval (mm)', 'D-FOV', ...RECON_POSITION_F); // each only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();

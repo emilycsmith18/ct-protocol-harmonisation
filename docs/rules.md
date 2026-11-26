@@ -20,7 +20,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, and reconstruction details, including D-FOV.
 - With the monitoring toggle on, every compared setting on a monitoring scan is listed: kV, mA, collimation, pitch, rotation time and, for SureStart, mode, intermittent interval, intermittent start ROI 1, threshold start ROI 1/2 and ROI mode.
 - The cardiac/ECG toggle (on by default) compares ECG mode, phase, heart rate, beat, time resolution and cardiac recon mode (e.g. Segment), and the cardiac phases reconstructed on each series (e.g. CTA (75%), PhaseXact), compared as one set per series.
-- The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range, for scans and SPRs.
+- The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range for scans and SPRs, and start and end positions on each recon (as a Tidy-up reconstruction difference; recon range is not compared, as it follows from start and end).
 - The recon D-FOV toggle (off by default, because D-FOV is often adjusted per patient) compares the display field of view on each recon, as a Tidy-up reconstruction difference.
 - Image transfer, voice prompts, breath-hold time and total scan time are never compared: they do not change the scan, or are calculated by the scanner from other settings.
 
