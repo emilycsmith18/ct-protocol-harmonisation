@@ -132,11 +132,20 @@ document.addEventListener('dragover', e => { if (!isFileDrag(e)) return; e.preve
 document.addEventListener('drop', async e => {
   if (!isFileDrag(e)) return;
   e.preventDefault(); endDrag();
-  const items = [...(e.dataTransfer.items || [])];
-  const entries = items.map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
-  let got = [];
-  if (entries.length) got = (await Promise.all(entries.map(en => readEntry(en, '')))).flat();
-  else got = [...e.dataTransfer.files].map(f => ({ file: f, path: f.name }));
+  // Read everything from the event before any await: the browser empties dataTransfer once the handler yields.
+  // Dropped files are taken directly (getAsFile), which works everywhere, including the downloaded app opened from
+  // disk, where reading files through the file-system entry API fails. Entries are only used to walk dropped folders.
+  const picked = [...(e.dataTransfer.items || [])].filter(i => i.kind === 'file').map(i => ({ entry: i.webkitGetAsEntry ? i.webkitGetAsEntry() : null, file: i.getAsFile() }));
+  const loose = picked.length ? [] : [...(e.dataTransfer.files || [])];
+  const got = loose.map(f => ({ file: f, path: f.name }));
+  let folderFailed = false;
+  for (const { entry, file } of picked) {
+    if (entry && entry.isDirectory) {
+      const inside = await readEntry(entry, '');
+      if (inside.length) got.push(...inside); else folderFailed = true;
+    } else if (file) got.push({ file, path: file.name });
+  }
+  if (!got.length && folderFailed) { toast('Could not read the dropped folder here. Use Choose folder\u2026, or drop the ProtocolSummary.html file itself.'); return; }
   ingest(got);
 });
 $('pickFolder').onclick = () => $('folderInput').click();
