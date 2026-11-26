@@ -169,9 +169,11 @@ function defaultPhase() {
   const latest = ready().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   return latest ? (latest.phase || '') : '*';
 }
-const RG = [['Kernel', 'kernel'], ['Artefact', 'artefact'], ['Slices', 'slices'], ['Dfov', 'dfov']];
+const RG = [['Kernel', 'kernel'], ['Iq', 'iq'], ['Artefact', 'artefact'], ['Slices', 'slices'], ['Dfov', 'dfov']];
 // SEMAR used to have its own toggle; it is now part of Artefact reduction. The cardiac / dynamic toggle was removed.
 if (S.settings.reconSemar) S.settings.reconArtefact = true; delete S.settings.reconSemar; delete S.settings.reconSpecial;
+// Kernel / SureIQ / process was split into Kernel and SureIQ / process: keep what was switched on.
+if (!('reconIq' in S.settings)) { S.settings.reconIq = !!S.settings.reconKernel; saveSettings(); }
 if (S.settings.includeRecon) { RG.filter(([id]) => id !== 'Dfov').forEach(([id]) => { S.settings['recon' + id] = true; }); delete S.settings.includeRecon; saveSettings(); }
 /* One scanner picked out by the Compare tag: it is checked against the latest export of every other loaded scanner. */
 function focusPool() {
@@ -323,7 +325,7 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice'], ['optStart', 'includeStart']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconIq', 'reconIq'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice'], ['optStart', 'includeStart']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
 /* 'More options': less used toggles in a menu. Its button counts the ones changed from their default, so a hidden
@@ -466,7 +468,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null, opt.includeStart ? 'Scan start (manual / auto)' : null, opt.excludeSE ? 'No SureExposure presets' : null, opt.includeSureIQ ? 'SureIQ' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel' : null, opt.reconIq ? 'Recon SureIQ / process / filter' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null, opt.includeStart ? 'Scan start (manual / auto)' : null, opt.excludeSE ? 'No SureExposure presets' : null, opt.includeSureIQ ? 'SureIQ' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));
@@ -1287,6 +1289,7 @@ function renderAll() {
       const d = JSON.parse(saved.textContent);
       viewingSaved = true;
       S.settings = { ...DEFAULTS, ...d.settings };
+      if (!('reconIq' in S.settings)) S.settings.reconIq = !!S.settings.reconKernel;
       S.exports = d.exports.map(x => ({ ...x, status: 'ok' }));
       $('savedNote').textContent = `Saved comparison, ${new Date(d.savedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}. Changes are not kept unless you save again.`;
       $('savedNote').hidden = false;

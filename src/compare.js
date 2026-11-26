@@ -32,7 +32,8 @@ const isPositionField = f => POSITION_F.some(k => f === k || f.endsWith(' ' + k)
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC', 'D-FOV', 'Start Position (mm)', 'End Position (mm)'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
-const RECON_GROUPS = { kernel: ['FC', 'SUREIQ', 'Recon Process'], artefact: ['SEMAR', 'BHC', 'OSR'], slices: ['Slice interval (mm)'], dfov: ['D-FOV'] };
+// Kernel = FC. SureIQ / process = the SureIQ preset, recon process and the recon filter (e.g. UE0), which comes from the SureIQ preset.
+const RECON_GROUPS = { kernel: ['FC'], iq: ['SUREIQ', 'Recon Process', 'Filter'], artefact: ['SEMAR', 'BHC', 'OSR'], slices: ['Slice interval (mm)'], dfov: ['D-FOV'] };
 // Recon start/end positions go with the scan range/positions toggle (off by default: usually set per patient). Recon range
 // is not compared: it follows from start and end.
 const RECON_POSITION_F = ['Start Position (mm)', 'End Position (mm)'];
@@ -159,7 +160,7 @@ function mvText(rows) {
 }
 /* A recon's SureIQ is compared by what the preset does, not what it's called: scanners name the same preset differently
    (e.g. 'AiCE Body' vs 'Body Volume AiCE'). Field = ['SUREIQ', settings key, name shown]. Names are handled in the SureIQ section. */
-const IQ_SET = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'BHC']; // Filter (UE0) deliberately ignored
+const IQ_SET = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'Filter', 'BHC'];
 function iqField(exp, raw) {
   const name = cv(raw);
   if (!name || name === '***') return ['SUREIQ', name];
@@ -335,7 +336,7 @@ function fieldTier(f) {
 }
 const TIER_ORDER = { urgent: 0, important: 1, tidy: 2 };
 
-const IQ_F = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'BHC', 'WW1/WL1', 'WW2/WL2', 'WW3/WL3']; // Filter (UE0) deliberately ignored
+const IQ_F = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'Filter', 'BHC', 'WW1/WL1', 'WW2/WL2', 'WW3/WL3'];
 const _iqCache = new WeakMap();
 function iqPresets(exp) {
   if (_iqCache.has(exp)) return _iqCache.get(exp);
@@ -366,7 +367,7 @@ function presetNameItem(items, area, v, peers, labelOf, seriesType) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
-const RECON_LISTED = RECON_SIG.concat('BHC', 'OSR', 'Slice interval (mm)', 'D-FOV', ...RECON_POSITION_F); // each only present when its toggle is on
+const RECON_LISTED = RECON_SIG.concat('Filter', 'BHC', 'OSR', 'Slice interval (mm)', 'D-FOV', ...RECON_POSITION_F); // each only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();

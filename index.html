@@ -57,7 +57,8 @@
       <label class="tog" title="ECG-gated scans: ECG mode, phase, heart rate, beat, time resolution, cardiac recon mode, and the cardiac phases reconstructed"><input type="checkbox" id="optCardiac"><span>Cardiac / ECG</span></label>
     </div>
     <div class="optgroup"><span class="lab">Recon</span>
-      <label class="tog" title="FC kernel, SureIQ preset, recon process (AIDR / AiCE / FBP)"><input type="checkbox" id="optReconKernel"><span>Kernel / SureIQ / process</span></label>
+      <label class="tog" title="Reconstruction kernel (FC) on each recon"><input type="checkbox" id="optReconKernel"><span>Kernel</span></label>
+      <label class="tog" title="SureIQ preset, recon process (AIDR / AiCE / FBP) and filter (e.g. UE0) on each recon. The filter comes from the SureIQ preset"><input type="checkbox" id="optReconIq"><span>SureIQ / process</span></label>
       <label class="tog" title="SEMAR metal artefact reduction, BHC and OSR on each recon"><input type="checkbox" id="optReconArtefact"><span>Artefact reduction</span></label>
       <label class="tog" title="Flags recon sets (type and slice thickness) that most scanners have but this one doesn't, compares slice interval on each recon, and compares MultiView reformats (shown as plane thickness/interval)"><input type="checkbox" id="optReconSlices"><span>Slice thickness / interval</span></label>
     </div>

@@ -47,9 +47,9 @@ For diagnostic acquisition series the core comparison includes:
 - pitch;
 - rotation time.
 
-Optional comparison controls can add scan projection radiographs (SPRs), monitoring scans (SureStart, S&S and S&V), injector information, scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, voice prompts, scan start (manual or automatic), D-FOV and reconstruction settings. SureExposure and SureIQ presets also have dedicated comparison views.
+Optional comparison controls can add scan projection radiographs (SPRs), monitoring scans (SureStart, S&S and S&V), injector information, scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, voice prompts, scan start (manual or automatic), D-FOV and reconstruction settings (kernel; SureIQ, recon process and filter; artefact reduction; slice thickness / interval). SureExposure and SureIQ presets also have dedicated comparison views.
 
-Some fields in the export are never compared: values the scanner calculates (CTDIvol, DLP, breath-hold time, total scan time), image transfer, scan focus, recon interpolation, application type, Xact+ and filter, SPR display filter and comment, and a few SureStart and blank fields. The full list is in [`docs/rules.md`](docs/rules.md).
+Some fields in the export are never compared: values the scanner calculates (CTDIvol, DLP, breath-hold time, total scan time), image transfer, scan focus, recon interpolation, application type, Xact+, SPR display filter and comment, and a few SureStart and blank fields. The full list is in [`docs/rules.md`](docs/rules.md).
 
 Protocol names are normalised for case, spacing and most punctuation, but the application does **not** guess that differently named protocols are renames of one another.
 

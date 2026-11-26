@@ -21,6 +21,8 @@ These are the current behaviours that should not be changed accidentally. They a
 - With the monitoring toggle on, every compared setting on a monitoring scan is listed: kV, mA, collimation, pitch, rotation time and, for SureStart, mode, intermittent interval, intermittent start ROI 1, threshold start ROI 1/2 and ROI mode.
 - The cardiac/ECG toggle (on by default) compares ECG mode, phase, heart rate, beat, time resolution and cardiac recon mode (e.g. Segment), and the cardiac phases reconstructed on each series (e.g. CTA (75%), PhaseXact), compared as one set per series.
 - The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range for scans and SPRs, and start and end positions on each recon (as a Tidy-up reconstruction difference; recon range is not compared, as it follows from start and end).
+- Recon settings are switched on in groups: Kernel (the FC kernel on each recon); SureIQ / process (the SureIQ preset, recon process and filter, e.g. UE0, on each recon; the filter comes from the SureIQ preset); Artefact reduction (SEMAR, BHC, OSR); and Slice thickness / interval. A recon's SureIQ is compared by what the preset does (FC, recon process, Boost3D, OSR, filter, BHC), not its name.
+- The SureIQ preset comparison compares FC, recon process, Boost3D, OSR, filter, BHC and the window settings.
 - The recon D-FOV toggle (off by default, because D-FOV is often adjusted per patient) compares the display field of view on each recon, as a Tidy-up reconstruction difference.
 - The voice prompts toggle (off by default) compares pre-scan and post-scan voice prompts on scans and SPRs, and SureStart voice timing, as Tidy-up items, since they do not change the scan.
 - The scan start toggle (off by default) compares whether each scan starts on a manual button press (P) or automatically (A), as a Tidy-up item.
@@ -32,7 +34,6 @@ These are the current behaviours that should not be changed accidentally. They a
   - scan focus (Small / Large), slice mode and the scan's preset field;
   - SureStart intermittent, lock position and ROI condition;
   - recon interpolation (Interp, e.g. TCOT+, V-TCOT, ConeXact), application type (e.g. VOLUME, CTA, CaScore), Xact+ and time interval;
-  - the recon filter (e.g. UE0), on recons and in SureIQ presets;
   - SPR display filter (e.g. FL03, FL04);
   - MultiView MIP/MinIP rendering, order and numbering.
 
