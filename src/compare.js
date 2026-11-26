@@ -57,6 +57,12 @@ function resolveMA(params, ptype, lookup) {
   return r ? 'AEC ' + aecStr(r) : ma + ' (unresolved)';
 }
 
+// SPR tube angles: as a set (scan order ignored) for matching, and in scan order for the instruction.
+const SPR_ANGLES_F = 'SPR tube angles';
+const sprAngleSeq = rows => rows.map(r => cv(r['Scano angle']));
+// The set is of views, so 90 and 270 deg (both lateral) count as the same.
+const sprAngleSet = (rows, decub) => sprAngleSeq(rows).map(a => scanoView(a, decub)).sort().join(' + ');
+
 // View named by patient anatomy. In decubitus (patient on their side) the 0 deg tube gives a lateral and 90/270 an AP/PA.
 const isDecub = name => /decub/i.test(name || '');
 function scanoView(angle, decub) {
@@ -91,6 +97,7 @@ function buildProtocols(exp, o) {
       const add = (name, v) => f.push([name, cv(v)]);
       if (type === 'Scanogram') {
         const rows = s.scanogram.slice().sort((a, b) => (parseFloat(a['Scano angle']) || 0) - (parseFloat(b['Scano angle']) || 0));
+        add(SPR_ANGLES_F, sprAngleSet(s.scanogram, isDecub(e.name))); // compared first: scouts are only paired by view when the angles agree
         for (const r of rows) {
           const v = scanoView(r['Scano angle'], isDecub(e.name));
           for (const k of SCANO_CORE) add(v + ' ' + k, r[k]);
@@ -476,6 +483,31 @@ function todoFor(ci, R, rules, probe) {
     c.series.forEach((s, si) => {
       const peers = present.filter(([x]) => x.series[si]);
       if (peers.length < 2) return;
+      if (s.type === 'Scanogram') {
+        // Different tube angles (e.g. two 90 deg scouts instead of 0 + 90): say which SPR to change, and leave the per-scout
+        // settings until the angles agree, because scouts can't be paired by view until then.
+        const angOf = x => { const m = x.series[si].fields.find(z => z[0] === SPR_ANGLES_F); return m ? m[1] : ''; };
+        const vals = peers.map(([x]) => angOf(x)), mine = angOf(c), maj = majorityValue(vals);
+        if (mine && maj !== mine) {
+          const raw = (x, i) => ((((R.preps[i].exp.exams[x.ei] || {}).series || [])[x.series[si].si] || {}).scanogram) || [];
+          const seqTxt = a => a.map(z => z + '\u00b0').join(' then ');
+          const mySeq = sprAngleSeq(raw(c, ci));
+          if (maj === null) {
+            const groups = new Map(); peers.forEach(([x, i]) => { const v = angOf(x); if (!groups.has(v)) groups.set(v, []); groups.get(v).push(labelOf(i)); });
+            items.push({ ...proto, tier: 'tidy', kind: 'Needs a decision', series: si + 1, seriesType: s.type, param: 'SPR tube angles', mine: seqTxt(mySeq), target: '', options: [...groups.entries()].map(([value, scanners]) => ({ value, scanners })) });
+          } else {
+            const seqs = peers.filter(([x, i]) => i !== ci && angOf(x) === maj).map(([x, i]) => JSON.stringify(sprAngleSeq(raw(x, i))));
+            // (SPR_ANGLES_F values are views; the instruction gives tube angles in scan order)
+            const want = JSON.parse(majorityValue(seqs) || seqs[0]);
+            const dec = isDecub(c.name);
+            const chg = want.length === mySeq.length ? mySeq.map((a, k) => (scanoView(a, dec) !== scanoView(want[k], dec) ? `SPR ${k + 1}: ${a}\u00b0 \u2192 ${want[k]}\u00b0` : null)).filter(Boolean) : [];
+            items.push({ ...proto, tier: 'tidy', kind: 'SPR tube angles differ', series: si + 1, seriesType: s.type,
+              param: (chg.length ? 'Change the tube angle: ' + chg.join('; ') : 'SPR tube angles') + ' (other SPR settings are compared once the angles match)',
+              mine: 'Now: ' + seqTxt(mySeq), target: 'Change to: ' + seqTxt(want) });
+          }
+          found++; return;
+        }
+      }
       const names = new Set(); peers.forEach(([x]) => x.series[si].fields.forEach(([f]) => names.add(f)));
       for (const f of names) {
         if (/^R\d+ |^Recons \(n\)$/.test(f)) continue;
@@ -655,7 +687,8 @@ function todoFor(ci, R, rules, probe) {
         const majOrd = majorityValue(r.cells.map((x, i) => (x && i !== ci ? ord(i, x) : null)).filter(Boolean));
         // shown as tube angles in scan order (with each scout's mA), not AP/lateral: clearer for decubitus
         const angTxt = (pi, cell) => { const ex = R.preps[pi].exp.exams[cell.ei]; const sc = ex && ex.series.find(z => z.type === 'Scanogram'); return sc ? sc.scanogram.map(q => `${cv(q['Scano angle'])}\u00b0 (${cv(q.mA)} mA)`).join(' then ') : ''; };
-        if (majOrd && majOrd !== myOrd) {
+        const views = o => o.split(' then ').sort().join('|'); // same views, different order: a swap; different views are listed as SPR tube angles
+        if (majOrd && majOrd !== myOrd && views(majOrd) === views(myOrd)) {
           const tgt = majorityValue(r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).filter(Boolean)) || r.cells.map((x, i) => (x && i !== ci && ord(i, x) === majOrd ? angTxt(i, x) : null)).find(Boolean);
           orderItems.push({ ptype: r.ptype, name: r.name, occ: r.occ, rowKey: r.rowKey, tier: 'tidy', kind: 'SPR order differs (kV and mA already match SPR-for-SPR)', series: '', seriesType: 'Scanogram', param: 'SPR tube angles, in scan order', mine: angTxt(ci, c), target: tgt });
         }

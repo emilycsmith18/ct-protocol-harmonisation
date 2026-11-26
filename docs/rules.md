@@ -32,7 +32,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Reconstruction entries are matched by recon type + slice thickness, then the closest relevant settings. The side-by-side protocol view lines recons up the same way, and compares each recon only between scanners that have it.
 - With the slice thickness / interval toggle on, a recon set (type + thickness) present on at least half the scanners that have that series, but missing on a scanner, is listed for that scanner as a Tidy-up item, and slice interval differences are listed too. MultiView reformats are compared per series as the set of distinct reformats (plane and thickness/interval); MIP/MinIP rendering, order and numbering are ignored.
 - When duplicate recons share a type and thickness, each one is paired with the closest match on every compared recon setting.
-- SPR (scout) series are matched by tube angle.
+- SPR (scout) series are matched by tube angle. The set of views is compared first (90° and 270° both count as lateral): if it differs from most scanners (e.g. two 90° scouts instead of 0° + 90°), one Tidy-up item says which SPR's tube angle to change, and that protocol's other SPR settings are compared once the angles match. The same views in a different scan order, with kV and mA matching SPR-for-SPR, are listed as a swap of the SPR order.
 
 ## Comparison basis
 
