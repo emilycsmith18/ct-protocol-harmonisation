@@ -23,9 +23,18 @@ These are the current behaviours that should not be changed accidentally. They a
 - The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range for scans and SPRs, and start and end positions on each recon (as a Tidy-up reconstruction difference; recon range is not compared, as it follows from start and end).
 - The recon D-FOV toggle (off by default, because D-FOV is often adjusted per patient) compares the display field of view on each recon, as a Tidy-up reconstruction difference.
 - The voice prompts toggle (off by default) compares pre-scan and post-scan voice prompts on scans and SPRs, and SureStart voice timing, as Tidy-up items, since they do not change the scan.
-- Less often used options (Subtraction, QA / non-clinical, timing/delays, direction, range/positions, voice prompts, recon D-FOV) sit under More options, whose button shows how many are changed from their default.
+- The scan start toggle (off by default) compares whether each scan starts on a manual button press (P) or automatically (A), as a Tidy-up item.
+- Less often used options (Subtraction, QA / non-clinical, timing/delays, direction, range/positions, voice prompts, scan start, recon D-FOV) sit under More options, whose button shows how many are changed from their default.
 - On the review lists, SureExposure preset differences (shown by default) and SureIQ preset differences (left out by default, together with recon SureIQ differences) are switched on and off at the top of their own section. This changes only the review lists and their downloads, not the comparison tables.
-- Image transfer, breath-hold time and total scan time are never compared: they do not change the scan, or are calculated by the scanner from other settings.
+- These fields in the export are never compared:
+  - calculated by the scanner from other settings: CTDIvol, DLP (including DLP ProspON / ProspOFF), breath-hold time, total scan time, and recon range (which follows from recon start and end);
+  - do not change the scan: image transfer, SPR comment (a free-text label);
+  - scan focus (Small / Large), slice mode and the scan's preset field;
+  - SureStart intermittent, lock position and ROI condition;
+  - recon interpolation (Interp, e.g. TCOT+, V-TCOT, ConeXact), application type (e.g. VOLUME, CTA, CaScore), Xact+ and time interval;
+  - the recon filter (e.g. UE0), on recons and in SureIQ presets;
+  - SPR display filter (e.g. FL03, FL04);
+  - MultiView MIP/MinIP rendering, order and numbering.
 
 ## Matching
 

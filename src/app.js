@@ -187,7 +187,7 @@ const focusOn = () => !!(S.result && S.focus >= 0);
 function compute() {
   const fp = focusPool();
   let act = fp ? fp.pool : activeExports();
-  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV, includeCardiac: !!S.settings.includeCardiac, includePositions: !!S.settings.includePositions, includeVoice: !!S.settings.includeVoice };
+  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV, includeCardiac: !!S.settings.includeCardiac, includePositions: !!S.settings.includePositions, includeVoice: !!S.settings.includeVoice, includeStart: !!S.settings.includeStart };
   S.opts = o;
   let ref = basisRef(act);
   if (fp && ref && ref.id === fp.focus.id) ref = null;
@@ -285,7 +285,7 @@ function renderSettings() {
   $('optChild').checked = !S.settings.excludeChild; $('optTrauma').checked = !S.settings.excludeTrauma; $('optSubtraction').checked = !S.settings.excludeSubtraction; $('optNonClin').checked = !S.settings.excludeNonClinical;
   $('optScouts').checked = !!S.settings.includeScouts; $('optBolus').checked = !!S.settings.includeBolus; $('optContrast').checked = !!S.settings.includeContrast;
   optCounts();
-  RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optTiming').checked = !!S.settings.includeTiming; $('optDirection').checked = !!S.settings.includeDirection; $('optCFOV').checked = !!S.settings.includeCFOV; $('optCardiac').checked = !!S.settings.includeCardiac; $('optPositions').checked = !!S.settings.includePositions; $('optVoice').checked = !!S.settings.includeVoice;
+  RG.forEach(([id]) => { $('optRecon' + id).checked = !!S.settings['recon' + id]; }); $('optTiming').checked = !!S.settings.includeTiming; $('optDirection').checked = !!S.settings.includeDirection; $('optCFOV').checked = !!S.settings.includeCFOV; $('optCardiac').checked = !!S.settings.includeCardiac; $('optPositions').checked = !!S.settings.includePositions; $('optVoice').checked = !!S.settings.includeVoice; $('optStart').checked = !!S.settings.includeStart;
   moreOptsBadge();
 }
 function optCounts() {
@@ -323,12 +323,12 @@ $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }
 const refLabel = () => { const R = S.result; return R && R.refIdx >= 0 ? R.preps[R.refIdx].exp.label : null; };
 const basisName = () => refLabel() || 'most scanners';
-[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice']]
+[['optChild', 'excludeChild', true], ['optTrauma', 'excludeTrauma', true], ['optSubtraction', 'excludeSubtraction', true], ['optNonClin', 'excludeNonClinical', true], ['optScouts', 'includeScouts'], ['optBolus', 'includeBolus'], ['optContrast', 'includeContrast'], ['optReconKernel', 'reconKernel'], ['optReconArtefact', 'reconArtefact'], ['optReconSlices', 'reconSlices'], ['optReconDfov', 'reconDfov'], ['optTiming', 'includeTiming'], ['optDirection', 'includeDirection'], ['optCFOV', 'includeCFOV'], ['optCardiac', 'includeCardiac'], ['optPositions', 'includePositions'], ['optVoice', 'includeVoice'], ['optStart', 'includeStart']]
   .forEach(([id, k, inv]) => { $(id).onchange = e => { S.settings[k] = inv ? !e.target.checked : e.target.checked; changed(); }; });
 function changed() { saveSettings(); renderAll(); }
 /* 'More options': less used toggles in a menu. Its button counts the ones changed from their default, so a hidden
    option that changes the results isn't missed. */
-const MORE_DEFAULT = { optSubtraction: true, optNonClin: false, optTiming: false, optDirection: false, optPositions: false, optVoice: false, optReconDfov: false };
+const MORE_DEFAULT = { optSubtraction: true, optNonClin: false, optTiming: false, optDirection: false, optPositions: false, optVoice: false, optStart: false, optReconDfov: false };
 function moreOptsBadge() {
   const n = Object.entries(MORE_DEFAULT).filter(([id, d]) => $(id).checked !== d).length;
   $('moreOn').textContent = n ? `(${n} changed)` : '';
@@ -466,7 +466,7 @@ function itemId(x) { const s = [x.area, x.ptype, x.name, x.occ, x.series, x.para
 function checklistHTML(ci) {
   const R = S.result; const exp = R.preps[ci].exp; const items = S.todos[ci];
   const others = R.preps.filter((p, i) => i !== ci).map(p => p.exp.label);
-  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null, opt.excludeSE ? 'No SureExposure presets' : null, opt.includeSureIQ ? 'SureIQ' : null].filter(Boolean);
+  const opt = S.settings; const incl = [opt.excludeChild ? 'No paediatric' : null, opt.excludeTrauma ? null : 'Trauma', opt.excludeSubtraction ? 'No subtraction' : null, opt.excludeNonClinical ? null : 'QA / non-clinical', opt.includeScouts ? 'SPRs' : null, opt.includeBolus ? 'Monitoring scans' : null, opt.includeContrast ? 'Injector / contrast' : null, opt.reconKernel ? 'Recon kernel / SureIQ / process' : null, opt.reconSemar ? 'SEMAR' : null, opt.reconArtefact ? 'Recon BHC / OSR' : null, opt.reconSlices ? 'Recon slice thickness / interval' : null, opt.reconDfov ? 'Recon D-FOV' : null, opt.reconSpecial ? 'Recon cardiac / dynamic' : null, opt.includeTiming ? 'Scan timing' : null, opt.includeDirection ? 'Scan direction' : null, opt.includeCFOV ? 'CFOV' : null, opt.includeCardiac ? 'Cardiac / ECG' : null, opt.includePositions ? 'Scan range / positions' : null, opt.includeVoice ? 'Voice prompts' : null, opt.includeStart ? 'Scan start (manual / auto)' : null, opt.excludeSE ? 'No SureExposure presets' : null, opt.includeSureIQ ? 'SureIQ' : null].filter(Boolean);
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));

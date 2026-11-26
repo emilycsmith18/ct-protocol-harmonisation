@@ -17,6 +17,7 @@ const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Intermittent
    never compared: they follow from range, pitch and rotation time. Voice prompts don't change the scan, so they are Tidy-up. Scan range
    and positions are usually set per patient, so their toggle is off by default. */
 const POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3'];
+const START_F = 'Scan start (P manual / A auto)';
 const VOICE_F = ['Prescan Voice', 'Postscan Voice', 'Voice Timing'];
 const SCAN_OPTS = { includeVoice: VOICE_F, includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
   includeDirection: ['Direction'], includeCFOV: ['CFOV'], includeContrast: ['Contrast Protocol Name'],
@@ -114,6 +115,8 @@ function buildProtocols(exp, o) {
         add('Rotation time (s)', s.params['Rotation time (s)']);
         if (SCOUT_EXTRA[type]) for (const k of SCOUT_EXTRA[type]) add(k, s.params[k]);
         for (const [opt, keys] of Object.entries(SCAN_OPTS)) if (o[opt]) for (const k of keys) if (k in s.params) add(k, s.params[k]);
+        // Scan start: the export's Start field, P (manual button press) or A (automatic). Tidy-up.
+        if (o.includeStart && 'Start' in s.params) add(START_F, s.params.Start);
         if ((o.reconGroups || []).includes('slices') && !NON_DIAG.has(type)) add('Reformats (MultiView)', mvText(s.multiview));
         if (o.includeCardiac && s.recons.some(r => 'Cardiac Phase' in r)) add(RECON_CARDIAC_F, [...new Set(s.recons.map(r => cv(r['Cardiac Phase'])).filter(v => v && v !== '***'))].sort().join(' / ') || '***');
       }
