@@ -528,7 +528,7 @@ function todoFor(ci, R, rules, probe) {
       }
     });
     // reconstructions: compare each recon only with equivalent recons (same type + slice thickness) on other scanners,
-    // and only on settings that change the image. Extra / missing recons are not listed.
+    // and only on settings that change the image. Extra recons are not listed; missing ones only with the slices toggle on.
     c.series.forEach((s, si) => {
       if (!s.recons) return;
       const peers = present.filter(([x]) => x.series[si] && x.series[si].recons && x !== c);
@@ -538,6 +538,8 @@ function todoFor(ci, R, rules, probe) {
       const shown = (r, k) => { const z = r.fields.find(q => q[0] === k); return z ? (z[2] || z[1]) : ''; };
       const mmT = v => (v && !/mm$/.test(v) ? v + ' mm' : v); // exports give thickness as '1.0 mm'
       const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') && 'FC' + m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
+      const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
+      const repair = new Map(); // recon on this scanner -> the recon set (type|thickness) it is compared as
       if (((R.opts || {}).reconGroups || []).includes('slices')) {
         // Recon sets (type + slice thickness) that at least half the scanners with this series have, but this one doesn't.
         // Comparing two scanners directly, the sets that count are the ones most of all the scanners with this series
@@ -549,20 +551,32 @@ function todoFor(ci, R, rules, probe) {
         // Counted, so a scanner with one 0.5 mm Volume recon where most have two (e.g. one changed to 0.5 SR mm) is listed.
         const cnt = (recs, k) => recs.filter(q => eqKey(q) === k).length;
         const keys = new Set(); pool.forEach(x => x.series[si].recons.forEach(q => keys.add(eqKey(q))));
+        const needOf = k => pool.map(x => cnt(x.series[si].recons, k)).sort((a, b) => b - a)[Math.ceil(pool.length / 2) - 1] || 0; // at least half have this many
+        // A recon whose slice thickness was changed leaves its set short and adds a recon at a thickness most scanners don't have.
+        // Such a spare recon (same type, in a set this scanner has more of than at least half the pool) is paired with the short
+        // set and compared as that recon, so the thickness change (and any other change) is listed directly, not as missing.
+        const excess = new Map(); s.recons.forEach(q => { const k = eqKey(q); if (!excess.has(k)) excess.set(k, cnt(s.recons, k) - needOf(k)); });
         for (const k of keys) {
           if (!peers.some(([x]) => x.series[si].recons.some(q => eqKey(q) === k))) continue;
-          const need = pool.map(x => cnt(x.series[si].recons, k)).sort((a, b) => b - a)[Math.ceil(pool.length / 2) - 1] || 0; // at least half have this many
-          const mineN = cnt(s.recons, k);
+          const need = needOf(k);
+          let mineN = cnt(s.recons, k);
           if (mineN >= need) continue;
           const [rt, th] = k.split('|');
+          const rep = pool.flatMap(x => x === c ? [] : x.series[si].recons).find(q => eqKey(q) === k);
+          while (mineN < need) {
+            const spare = s.recons.filter(q => !repair.has(q) && (excess.get(eqKey(q)) || 0) > 0 && (fm(q).get('Recon type') || '') === rt)
+              .reduce((b, q) => (!b || score(rep, q) > score(rep, b) ? q : b), null);
+            if (!spare) break;
+            repair.set(spare, k); excess.set(eqKey(spare), excess.get(eqKey(spare)) - 1); mineN++;
+          }
+          if (mineN >= need) continue;
           const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => mmT(m.get('Slice Thickness (mm)') || '?'));
           items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`,
             mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: mineN ? `${need} \u00d7 ${mmT(th)} ${rt} (this scanner has ${mineN})` : `${mmT(th)} ${rt}`.trim() }); found++;
         }
       }
-      const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
       for (const mr of s.recons) {
-        const ek = eqKey(mr);
+        const ek = repair.get(mr) || eqKey(mr);
         const others = [];
         peers.forEach(([x, i]) => {
           const cands = x.series[si].recons.filter(r => eqKey(r) === ek);
@@ -571,7 +585,7 @@ function todoFor(ci, R, rules, probe) {
         });
         if (!others.length) continue;
         const mm = fm(mr);
-        for (const k of RECON_LISTED) {
+        for (const k of repair.has(mr) ? ['Slice Thickness (mm)', ...RECON_LISTED] : RECON_LISTED) {
           const mine = mm.get(k) || '';
           const vals = [mine, ...others.map(([r]) => fm(r).get(k) || '')];
           if (vals.every(v => v === mine)) continue;
