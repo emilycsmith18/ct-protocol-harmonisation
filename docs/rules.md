@@ -17,20 +17,20 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
-- Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, scan range/positions, voice prompts, and reconstruction details, including D-FOV.
+- Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, start/end positions, voice prompts, and reconstruction details, including D-FOV.
 - With the monitoring toggle on, every compared setting on a monitoring scan is listed: kV, mA, collimation, pitch, rotation time and, for SureStart, mode, intermittent interval, intermittent start ROI 1, threshold start ROI 1/2 and ROI mode.
 - The cardiac/ECG toggle (on by default) compares ECG mode, phase, heart rate, beat, time resolution and cardiac recon mode (e.g. Segment), and the cardiac phases reconstructed on each series (e.g. CTA (75%), PhaseXact), compared as one set per series.
 - Small differences in two timing settings are not differences: time resolution within 1 ms and wait time within 1 s (inclusive) count as the same value, in the review lists, agreement figures, matrix and side-by-side view. Close values are grouped around the most common one, which is shown as the target; each scanner's own value is still shown as set.
-- The scan range/positions toggle (off by default, because these are usually set per patient) compares start and end positions and scan range for scans and SPRs, and start and end positions on each recon (as a Tidy-up reconstruction difference; recon range is not compared, as it follows from start and end).
+- The start / end positions toggle (off by default, because these are usually set per patient) compares start and end positions for scans and SPRs, and on each recon (as a Tidy-up reconstruction difference).
 - Recon settings are switched on in groups: Kernel (the FC kernel on each recon); SureIQ / process (the SureIQ preset, recon process and filter, e.g. UE0, on each recon; the filter comes from the SureIQ preset); Artefact reduction (SEMAR, BHC, OSR); and Slice thickness / interval. A recon's SureIQ is compared by what the preset does (FC, recon process, Boost3D, OSR, filter, BHC), not its name.
 - The SureIQ preset comparison compares FC, recon process, Boost3D, OSR, filter, BHC and the window settings.
 - The recon D-FOV toggle (off by default, because D-FOV is often adjusted per patient) compares the display field of view on each recon, as a Tidy-up reconstruction difference.
 - The voice prompts toggle (off by default) compares pre-scan and post-scan voice prompts on scans and SPRs, and SureStart voice timing, as Tidy-up items, since they do not change the scan.
 - The scan start toggle (off by default) compares whether each scan starts on a manual button press (P) or automatically (A), as a Tidy-up item.
-- Less often used options (Subtraction, QA / non-clinical, timing/delays, direction, range/positions, voice prompts, scan start, recon D-FOV) sit under More options, whose button shows how many are changed from their default.
+- Less often used options (Subtraction, QA / non-clinical, timing/delays, direction, start/end positions, voice prompts, scan start, recon D-FOV) sit under More options, whose button shows how many are changed from their default.
 - On the review lists, SureExposure preset differences (shown by default) and SureIQ preset differences (left out by default, together with recon SureIQ differences) are switched on and off at the top of their own section. This changes only the review lists and their downloads, not the comparison tables.
 - These fields in the export are never compared:
-  - calculated by the scanner from other settings: CTDIvol, DLP (including DLP ProspON / ProspOFF), breath-hold time, total scan time, and recon range (which follows from recon start and end);
+  - calculated by the scanner from other settings: CTDIvol, DLP (including DLP ProspON / ProspOFF), breath-hold time, total scan time, and range on scans, SPRs and recons, including vHP per-phase range (calculated from start and end positions);
   - do not change the scan: image transfer, SPR comment (a free-text label);
   - scan focus (Small / Large), slice mode and the scan's preset field;
   - SureStart intermittent, lock position and ROI condition;
@@ -79,7 +79,7 @@ SureExposure and SureIQ presets are compared separately as well as being resolve
 
 - **Urgent:** only an SD/noise-target difference greater than 20% from the target.
 - **Important:** other acquisition/dose-relevant differences such as kV, mA/AEC, preset swaps, collimation, pitch, rotation, series structure/type, preset setting differences and, when switched on, scan timing/delays, scan direction, CFOV, cardiac/ECG settings and the linked injector protocol. kV and mA on monitoring scans are at most Important.
-- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction and reformat differences, SPR tasks, scan range/positions, voice prompts, monitoring-scan settings other than kV and mA, and different preset names with equivalent settings.
+- **Tidy-up:** naming/spelling, missing/uncommon items, reconstruction and reformat differences, SPR tasks, start/end positions, voice prompts, monitoring-scan settings other than kV and mA, and different preset names with equivalent settings.
 
 Exactly 20% is currently not treated as Urgent.
 

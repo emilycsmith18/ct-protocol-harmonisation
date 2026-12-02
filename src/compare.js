@@ -14,9 +14,10 @@ const CORE = ['kV', 'AEC / mA', 'Collimation', 'Pitch', 'Rotation time (s)'];
 const SCOUT_EXTRA = { SureStart: ['Mode', 'Intermittent Interval', 'Intermittent Start ROI1', 'Threshold Start ROI1', 'Threshold Start ROI2', 'ROI Mode'],
   ContrastPreset: ['Name', 'Phase', 'Flow Rate (mL/s)', 'Volume (mL)', 'Concentration (mgI/mL)', 'Duration (s)', 'Ratio', 'Formula'] };
 /* Optional per-series scan settings, each switched on by its own toggle. Breath-hold and total scan time are deliberately
-   never compared: they follow from range, pitch and rotation time. Voice prompts don't change the scan, so they are Tidy-up. Scan range
-   and positions are usually set per patient, so their toggle is off by default. */
-const POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)', 'Range(mm) Phase1/Phase2', 'Range(mm) Phase1/Phase2/Phase3'];
+   never compared: they follow from range, pitch and rotation time. Voice prompts don't change the scan, so they are Tidy-up. Start and
+   end positions are usually set per patient, so their toggle is off by default. Scan range (including vHP per-phase range) is
+   never compared: it is calculated from start and end. */
+const POSITION_F = ['Start Position (mm)', 'End Position (mm)'];
 const START_F = 'Scan start (P manual / A auto)';
 const VOICE_F = ['Prescan Voice', 'Postscan Voice', 'Voice Timing'];
 const SCAN_OPTS = { includeVoice: VOICE_F, includeTiming: ['Start time (s)', 'Wait time (s)', 'Start Time (s)', 'End Time (s)', '# of scan'],
@@ -27,14 +28,14 @@ const RECON_CARDIAC_F = 'Recon cardiac phase';
 const SCAN_OPT_FIELDS = new Set(Object.values(SCAN_OPTS).flat().concat(RECON_CARDIAC_F));
 // vHP scans export one pitch per phase (e.g. Standard/Detail) under their own field name; it is their Pitch.
 const pitchOf = p => [p.Pitch, p['Pitch Phase1/Phase2/Phase3'], p['Pitch Phase1/Phase2']].find(v => !isNA(v));
-const SCANO_POSITION_F = ['Start Position (mm)', 'End Position (mm)', 'Range (mm)'];
+const SCANO_POSITION_F = ['Start Position (mm)', 'End Position (mm)']; // SPR range is calculated from start and end: never compared
 const isPositionField = f => POSITION_F.some(k => f === k || f.endsWith(' ' + k));
 const RECON_CORE = ['Reconstruction', 'Slice Thickness (mm)', 'Slice interval (mm)', 'FC', 'SUREIQ', 'Recon Process', 'OSR', 'Filter', 'SEMAR', 'BHC', 'D-FOV', 'Start Position (mm)', 'End Position (mm)'];
 // Recon settings are switched on in groups. Recon type and slice thickness are always kept: they're how recons are matched.
 const RECON_ID = ['Reconstruction', 'Slice Thickness (mm)'];
 // Kernel = FC. SureIQ / process = the SureIQ preset, recon process and the recon filter (e.g. UE0), which comes from the SureIQ preset.
 const RECON_GROUPS = { kernel: ['FC'], iq: ['SUREIQ', 'Recon Process', 'Filter'], artefact: ['SEMAR', 'BHC', 'OSR'], slices: ['Slice interval (mm)'], dfov: ['D-FOV'] };
-// Recon start/end positions go with the scan range/positions toggle (off by default: usually set per patient). Recon range
+// Recon start/end positions go with the start / end positions toggle (off by default: usually set per patient). Recon range
 // is not compared: it follows from start and end.
 const RECON_POSITION_F = ['Start Position (mm)', 'End Position (mm)'];
 const reconKeys = o => { const g = o.reconGroups || (o.includeRecon ? Object.keys(RECON_GROUPS) : []); const s = new Set(RECON_ID); g.forEach(k => (RECON_GROUPS[k] || []).forEach(f => s.add(f))); if (o.includePositions) RECON_POSITION_F.forEach(f => s.add(f)); return g.length || o.includePositions ? s : null; };
