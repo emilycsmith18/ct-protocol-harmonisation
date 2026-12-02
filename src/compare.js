@@ -309,6 +309,21 @@ function compareAll(exps, o, ref, noPairwise) {
 
 
 /* ---- v2: majority helpers and per-scanner to-do list (does not change the maths above) ---- */
+/* Settings where a small difference is not a difference: time resolution within 1 ms, wait time within 1 s. */
+const TOL_F = { 'Time Resolution(ms)': 1, 'Wait time (s)': 1 };
+/* Values of field f with those within its tolerance of each other replaced by one of them (the most common, so the target
+   shown is a value a scanner actually has). Values are grouped around the most common first, so a chain of small steps
+   (1.0, 1.8, 2.6) doesn't all become one. Other fields, and values that aren't a plain number, are returned unchanged;
+   undefined entries stay undefined. */
+function snapVals(f, values) {
+  const tol = TOL_F[f]; if (tol === undefined) return values;
+  const num = v => (typeof v === 'string' && /^\s*-?\d+(\.\d+)?\s*$/.test(v) ? +v : null);
+  const cnt = new Map(); values.forEach(v => { if (num(v) !== null) cnt.set(v, (cnt.get(v) || 0) + 1); });
+  const order = [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a) || num(a) - num(b));
+  const anchors = [], to = new Map();
+  for (const v of order) { const a = anchors.find(x => Math.abs(num(x) - num(v)) <= tol + 1e-9); if (a !== undefined) to.set(v, a); else { anchors.push(v); to.set(v, v); } }
+  return values.map(v => (to.has(v) ? to.get(v) : v));
+}
 function majorityValue(values) {
   const m = new Map();
   values.forEach(v => m.set(v, (m.get(v) || 0) + 1));
@@ -525,8 +540,11 @@ function todoFor(ci, R, rules, probe) {
       for (const f of names) {
         if (/^R\d+ |^Recons \(n\)$/.test(f)) continue;
         const val = x => { const m = x.series[si].fields.find(z => z[0] === f); return m ? m[1] : ''; };
-        const vals = peers.map(([x]) => val(x));
-        const mine = val(c);
+        // Settings with a tolerance (e.g. time resolution within 1 ms) are compared with close values counted as the same;
+        // this scanner's own value is still what is shown.
+        const vals = snapVals(f, peers.map(([x]) => val(x)));
+        const ownAt = peers.findIndex(([x]) => x === c), mineShown = val(c);
+        const mine = ownAt >= 0 ? vals[ownAt] : snapVals(f, [mineShown, ...vals])[0];
         if (f === 'AEC / mA') {
           // Same preset name as most scanners -> the difference lives in the SureExposure preset (listed there), not the protocol.
           const raw = (x, i) => { const p = ((R.preps[i].exp.exams[x.ei] || {}).series || [])[x.series[si].si]; const q = (p && p.params) || {}; return cv(q.mA) || cv(q['mA Phase1/Phase2/Phase3']) || cv(q['mA Phase1/Phase2']); };
@@ -553,11 +571,11 @@ function todoFor(ci, R, rules, probe) {
         const tier = tierFor(f, s.type);
         const param = f === 'type' ? 'Series type' : f;
         if (maj === null) {
-          const groups = new Map(); peers.forEach(([x, i]) => { const v = val(x); if (!groups.has(v)) groups.set(v, []); groups.get(v).push(labelOf(i)); });
-          items.push({ ...proto, tier, kind: 'Needs a decision', series: si + 1, seriesType: s.type, param, mine, target: '', options: [...groups.entries()].map(([v, who]) => ({ value: v, scanners: who })) });
+          const groups = new Map(); peers.forEach(([x, i], k) => { const v = vals[k]; if (!groups.has(v)) groups.set(v, []); groups.get(v).push(labelOf(i)); });
+          items.push({ ...proto, tier, kind: 'Needs a decision', series: si + 1, seriesType: s.type, param, mine: mineShown, target: '', options: [...groups.entries()].map(([v, who]) => ({ value: v, scanners: who })) });
           found++;
         } else if (maj !== mine) {
-          items.push({ ...proto, tier, kind: 'Differs from majority', series: si + 1, seriesType: s.type, param, mine, target: maj }); found++;
+          items.push({ ...proto, tier, kind: 'Differs from majority', series: si + 1, seriesType: s.type, param, mine: mineShown, target: maj }); found++;
         }
       }
     });
@@ -924,4 +942,4 @@ function alignRecons(list, { pair = false, ref = -1 } = {}) {
   });
 }
 
-export { alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
+export { snapVals, alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };

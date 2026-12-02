@@ -1,7 +1,7 @@
 import {
   alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
   ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
-  diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
+  diffProtos, snapVals, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
   cv, fv, isDecub, pkey, scanoView
 } from './compare.js';
 // Bundled into the page (not a separate file) so work web filters that intercept script files can't block parsing.
@@ -670,7 +670,8 @@ function blockHtml(r) {
     const rn = f => { const m = /^R(\d+) /.exec(f); return m ? +m[1] : 0; }; // recon slots in order, after the series fields
     names.splice(0, names.length, ...names.filter(f => !rn(f)), ...names.filter(f => rn(f)).map((f, k) => [f, k]).sort((x, y) => rn(x[0]) - rn(y[0]) || x[1] - y[1]).map(x => x[0]));
     const fieldRow = (f, get, compared, partial) => { // partial: a scanner without this row is not a difference
-      const vals = cols.map((x, j) => (ss[j] ? get(x, ss[j]) : undefined));
+      const raw = cols.map((x, j) => (ss[j] ? get(x, ss[j]) : undefined));
+      const vals = snapVals(f, raw); // close values (e.g. time resolution within 1 ms) count as the same
       const present = vals.filter(v => v !== undefined);
       const jr = cols.findIndex(x => x.i === R.refIdx);
       const maj = jr >= 0 && vals[jr] !== undefined ? vals[jr] : majorityValue(present);
@@ -679,10 +680,11 @@ function blockHtml(r) {
         : present.some(v => v !== present[0]) || (compared && !partial && present.length < cols.length && present.length > 0);
       if (dis && compared) nDis++;
       const majTd = FO ? `<td class="muted">${maj === null ? (present.length ? 'no majority' : '\u2013') : esc(maj === '' ? '\u2014' : prettify(f, maj))}</td>` : '';
-      const tds = dsel.map(j => vals[j]).map(v => {
+      const tds = dsel.map(j => {
+        const v = vals[j], shown = raw[j];
         if (v === undefined) return '<td class="muted">–</td>';
         const odd = dis && (maj === null || v !== maj);
-        return `<td class="${odd ? 'd' : ''}"${odd ? ` title="${maj === null ? 'No majority value' : (jr >= 0 && vals[jr] !== undefined ? esc(refLabel()) : 'Most scanners') + ': ' + esc(prettify(f, maj))}"` : ''}>${esc(v === '' ? '—' : prettify(f, v))}</td>`;
+        return `<td class="${odd ? 'd' : ''}"${odd ? ` title="${maj === null ? 'No majority value' : (jr >= 0 && vals[jr] !== undefined ? esc(refLabel()) : 'Most scanners') + ': ' + esc(prettify(f, maj))}"` : ''}>${esc(shown === '' ? '—' : prettify(f, shown))}</td>`;
       }).join('') + majTd;
       return `<tr class="${dis ? 'dis' : ''} ${compared ? '' : 'other'}"><th class="fld" scope="row">${esc(f)}</th>${tds}</tr>`;
     };
@@ -1090,9 +1092,10 @@ function diffBrief(R, r, i) {
       if (f === 'Recons (n)') continue;
       const slot = /^R\d+ /.exec(f), has = x => !slot || (x && x.fields.some(z => z[0].startsWith(slot[0])));
       if (!has(s)) continue; // recons only compared between scanners that have them
-      const pv = pk.filter(c => has(c.series[si])).map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
-      if (!pv.length) continue;
-      const maj = ref ? pv[0] : majorityValue(pv); const mx = mine.get(f), mv = mx ? mx[1] : '';
+      const pv0 = pk.filter(c => has(c.series[si])).map(c => { const x = c.series[si] && c.series[si].fields.find(y => y[0] === f); return x ? x[1] : ''; });
+      if (!pv0.length) continue;
+      const mx = mine.get(f), sn = snapVals(f, [mx ? mx[1] : '', ...pv0]), mv = sn[0], pv = sn.slice(1); // within tolerance = the same
+      const maj = ref ? pv[0] : majorityValue(pv);
       if (maj === null || mv === maj) continue;
       const px = pk.map(c => c.series[si] && c.series[si].fields.find(y => y[0] === f)).find(x => x && x[1] === maj);
       let a1 = mx && mx[2] ? mx[2] : prettify(f, mv), b1 = px && px[2] ? px[2] : prettify(f, maj);
