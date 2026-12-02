@@ -571,7 +571,7 @@ function todoFor(ci, R, rules, probe) {
       const eqKey = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
       const shown = (r, k) => { const z = r.fields.find(q => q[0] === k); return z ? (z[2] || z[1]) : ''; };
       const mmT = v => (v && !/mm$/.test(v) ? v + ' mm' : v); // exports give thickness as '1.0 mm'
-      const summ = r => { const m = fm(r); return [m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') !== '***' && m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
+      const summ = r => { const m = fm(r); return [r.name || m.get('Recon type'), mmT(m.get('Slice Thickness (mm)')), m.get('FC') !== '***' && m.get('FC'), shown(r, 'SUREIQ')].filter(Boolean).join(' \u00b7 '); };
       const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
       const repair = new Map(); // recon on this scanner -> the recon set (type|thickness) it is compared as
       if (((R.opts || {}).reconGroups || []).includes('slices')) {
@@ -604,19 +604,23 @@ function todoFor(ci, R, rules, probe) {
             repair.set(spare, k); excess.set(eqKey(spare), excess.get(eqKey(spare)) - 1); mineN++;
           }
           if (mineN >= need) continue;
-          const same = s.recons.map(r => fm(r)).filter(m => (m.get('Recon type') || '') === rt).map(m => mmT(m.get('Slice Thickness (mm)') || '?'));
+          const same = s.recons.filter(r => (fm(r).get('Recon type') || '') === rt).map(r => `${r.name || rt} (${mmT(fm(r).get('Slice Thickness (mm)') || '?')})`);
           items.push({ ...proto, series: si + 1, seriesType: s.type, tier: 'tidy', kind: 'Missing recon', param: `Recon ${[rt, mmT(th)].filter(Boolean).join(' \u00b7 ')}`,
-            mine: same.length ? `${rt} at ${same.join(', ')}` : 'None', target: mineN ? `${need} \u00d7 ${mmT(th)} ${rt} (this scanner has ${mineN})` : `${mmT(th)} ${rt}`.trim() }); found++;
+            mine: same.length ? same.join(', ') : 'None', target: mineN ? `${need} \u00d7 ${mmT(th)} ${rt} (this scanner has ${mineN})` : `${mmT(th)} ${rt}`.trim() }); found++;
         }
       }
+      // Each recon set (type + thickness) is paired one to one with the same set on each other scanner, so recons that are
+      // all there but in a different order pair up as they should.
+      const sets = new Map(); s.recons.forEach(mr => { const k = repair.get(mr) || eqKey(mr); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(mr); });
+      const partner = new Map(); // recon here -> [[its partner, scanner index], ...]
+      peers.forEach(([x, i]) => {
+        for (const [k, mine] of sets) {
+          const cands = x.series[si].recons.filter(r => eqKey(r) === k);
+          pairRecons(mine, cands, (a, b) => score(b, a)).forEach((r, n) => { if (r) { if (!partner.has(mine[n])) partner.set(mine[n], []); partner.get(mine[n]).push([r, i]); } });
+        }
+      });
       for (const mr of s.recons) {
-        const ek = repair.get(mr) || eqKey(mr);
-        const others = [];
-        peers.forEach(([x, i]) => {
-          const cands = x.series[si].recons.filter(r => eqKey(r) === ek);
-          if (!cands.length) return;
-          others.push([cands.reduce((b, r) => (score(r, mr) > score(b, mr) ? r : b)), i]);
-        });
+        const others = partner.get(mr) || [];
         if (!others.length) continue;
         const mm = fm(mr);
         for (const k of repair.has(mr) ? ['Slice Thickness (mm)', ...RECON_LISTED] : RECON_LISTED) {
@@ -848,6 +852,35 @@ function todoVsRef(ci, R, rules, o) {
   return items;
 }
 
+/* Pair recons one to one (each recon in `as` with a different recon in `bs`) so the pairs agree on as many settings as
+   possible, whatever order either scanner has them in. Matching each recon separately to its closest could pair two recons
+   with the same one and leave the other unmatched, missing a change or listing extra ones. Returns, for each of `as`, its
+   partner in `bs`; when `as` has more recons than `bs`, the extras get their closest. Groups are small (a few recons with the
+   same type and thickness); larger ones fall back to closest-first. Ties keep the order given (recons are sorted by content). */
+function pairRecons(as, bs, score) {
+  const out = new Array(as.length).fill(null);
+  if (!as.length || !bs.length) return out;
+  const flip = as.length > bs.length, A = flip ? bs : as, B = flip ? as : bs; // A is the smaller side; each A gets a distinct B
+  const sc = A.map(a => B.map(b => (flip ? score(b, a) : score(a, b))));
+  let best = null, bestS = -1;
+  if (B.length <= 7) {
+    const used = new Array(B.length).fill(false), cur = [];
+    const go = (i, tot) => {
+      if (i === A.length) { if (tot > bestS) { bestS = tot; best = cur.slice(); } return; }
+      for (let j = 0; j < B.length; j++) if (!used[j]) { used[j] = true; cur.push(j); go(i + 1, tot + sc[i][j]); cur.pop(); used[j] = false; }
+    };
+    go(0, 0);
+  } else {
+    const used = new Set(); best = A.map((a, i) => { let bj = -1; B.forEach((b, j) => { if (!used.has(j) && (bj < 0 || sc[i][j] > sc[i][bj])) bj = j; }); used.add(bj); return bj; });
+  }
+  if (!flip) best.forEach((j, i) => { out[i] = B[j]; });
+  else {
+    best.forEach((j, i) => { out[j] = A[i]; }); // A = bs here
+    as.forEach((a, i) => { if (!out[i]) out[i] = bs.reduce((b, r) => (score(a, r) > score(a, b) ? r : b)); });
+  }
+  return out;
+}
+
 /* Line up one series' recons across scanners by what they are (type + slice thickness, then the closest settings), not by
    console order, for side-by-side display. Returns each series with its recon fields renumbered to the shared slots.
    pair (the slice thickness / interval toggle): as in the review lists, a scanner lacking a recon that at least half the
@@ -858,12 +891,16 @@ function alignRecons(list, { pair = false, ref = -1 } = {}) {
   const ek = r => { const m = fm(r); return (m.get('Recon type') || '') + '|' + (m.get('Slice Thickness (mm)') || ''); };
   const score = (a, b) => ['FC', 'SUREIQ', 'Recon Process'].filter(k => ((a.match || {})[k] || '') === ((b.match || {})[k] || '')).length * 2 + RECON_LISTED.filter(k => (fm(a).get(k) || '') === (fm(b).get(k) || '')).length;
   const slots = [];
-  list.forEach((s, j) => s && s.recons && s.recons.forEach(r => {
-    let best = null, bs = -1;
-    for (const sl of slots) if (sl.ek === ek(r) && !sl.by.has(j)) { const sc = score(sl.rep, r); if (sc > bs) { bs = sc; best = sl; } }
-    if (!best) slots.push(best = { ek: ek(r), rep: r, by: new Map() });
-    best.by.set(j, r);
-  }));
+  list.forEach((s, j) => {
+    if (!s || !s.recons) return;
+    const sets = new Map(); s.recons.forEach(r => { const k = ek(r); if (!sets.has(k)) sets.set(k, []); sets.get(k).push(r); });
+    for (const [k, rs] of sets) { // one to one with the rows already there for this set, as in the review lists
+      const open = slots.filter(sl => sl.ek === k), took = new Set();
+      if (rs.length <= open.length) pairRecons(rs, open, (r, sl) => score(sl.rep, r)).forEach((sl, n) => { sl.by.set(j, rs[n]); took.add(rs[n]); });
+      else pairRecons(open, rs, (sl, r) => score(sl.rep, r)).forEach((r, n) => { open[n].by.set(j, r); took.add(r); });
+      rs.forEach(r => { if (!took.has(r)) slots.push({ ek: k, rep: r, by: new Map([[j, r]]) }); });
+    }
+  });
   if (pair) {
     const half = Math.ceil(list.filter(s => s && s.recons).length / 2);
     const common = sl => (ref >= 0 ? sl.by.has(ref) : sl.by.size >= half);
