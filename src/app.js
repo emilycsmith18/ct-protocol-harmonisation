@@ -1,7 +1,7 @@
 import {
   alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS,
   ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols,
-  diffProtos, snapVals, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
+  diffProtos, snapVals, consoleSeriesNo, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER,
   cv, fv, isDecub, pkey, scanoView
 } from './compare.js';
 // Bundled into the page (not a separate file) so work web filters that intercept script files can't block parsing.
@@ -429,7 +429,7 @@ function usedTxt(area, x) {
   return `<div class="kind" style="font-weight:400;margin-top:2px">${ub.length ? `Used by ${ub.length} protocol${ub.length > 1 ? 's' : ''}: ${esc(ub.slice(0, 12).join(', '))}${ub.length > 12 ? ', \u2026' : ''}` : 'Not used by any protocol'}</div>`;
 }
 function todoRow(x) {
-  const where = x.area === 'protocol' ? (x.series ? `${x.series} · ${esc(typeName(x.seriesType))}` : '<span class="muted">Whole protocol</span>') : esc(x.ptype || typeName(x.seriesType));
+  const where = x.area === 'protocol' ? (x.series ? `${x.seriesNo || x.series} · ${esc(typeName(x.seriesType))}` : '<span class="muted">Whole protocol</span>') : esc(x.ptype || typeName(x.seriesType));
   const target = x.kind === 'Needs a decision'
     ? `<span class="dec">Needs a decision</span><br>${x.options.map(o => `${esc(o.value === '' ? 'Not set' : prettify(x.param, o.value))} <span class="muted">(${esc(o.scanners.join(', '))})</span>`).join('<br>')}`
     : x.target === '' ? '<span class="muted">Not set on most scanners</span>' : esc(prettify(x.param, x.target)) + (x.sdTarget ? ` <span class="muted">(SD ${esc(x.sdTarget)})</span>` : '');
@@ -444,7 +444,7 @@ $('copyTodo').onclick = async () => {
   const ci = todoIdx(); const x = R.preps[ci].exp;
   const AREA_NAME = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
   const lines = [['Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Protocol', 'Series', 'Parameter', 'This scanner', 'Most scanners / options'].join('\t')];
-  for (const it of ['se', 'iq', 'protocol'].flatMap(ar => S.todos[ci].filter(z => z.area === ar))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
+  for (const it of ['se', 'iq', 'protocol'].flatMap(ar => S.todos[ci].filter(z => z.area === ar))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
     it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(v => String(v ?? '').replace(/[\t\n]/g, ' ')).join('\t'));
   try { await navigator.clipboard.writeText(lines.join('\n')); toast(`Copied ${lines.length - 1} items for ${x.label}. Paste into Excel.`); }
   catch (e) { toast('Copy was blocked by the browser.'); }
@@ -478,7 +478,7 @@ function checklistHTML(ci) {
       const used = sec.area !== 'protocol' && xs[0].usedBy && xs[0].usedBy.length ? `<div class="used">Used by ${xs[0].usedBy.length}: ${esc(xs[0].usedBy.join(', '))}</div>` : '';
       const rows = xs.map(x => {
         const id = itemId(x);
-        const where = sec.area === 'protocol' ? (x.series ? `Series ${x.series} · ${esc(typeName(x.seriesType))}` : 'Whole protocol') : '';
+        const where = sec.area === 'protocol' ? (x.series ? `Series ${x.seriesNo || x.series} · ${esc(typeName(x.seriesType))}` : 'Whole protocol') : '';
         const target = x.kind === 'Needs a decision'
           ? `<b class="dec">Needs a decision</b>${x.options.map(o => `<div>${val(x.param, o.value)} <span class="mut">(${esc(o.scanners.join(', '))})</span></div>`).join('')}`
           : x.target === '' ? '<span class="mut">Not set on most scanners</span>' : esc(prettify(x.param, x.target)) + (x.sdTarget ? ` <span class="mut">(SD ${esc(x.sdTarget)})</span>` : '');
@@ -584,7 +584,7 @@ $('dlCsv').onclick = () => {
   const AN = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
   const lines = [['Done', 'Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Item', 'Series', 'Setting', 'This scanner', 'Most scanners / options'].join(',')];
   for (const sec of todoGroups(S.todos[ci])) for (const { xs } of sec.groups) for (const it of xs)
-    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, it.name, it.series ? it.series + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
+    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
       it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(q).join(','));
   offer(fileStem(ci) + '.csv', '﻿' + lines.join('\r\n'));
 };
@@ -1126,15 +1126,16 @@ function renderSingle(R, rows, bodySort, PTR) {
   const g = (s, k) => { const f = s.fields.find(z => z[0] === k); return f ? (f[2] || f[1]) : ''; };
   const card = r => {
     const c = r.cells[0]; if (!c) return '';
-    const trs = c.series.map((s, k) => {
+    const trs = c.series.map(s => {
       const ty = typeName(s.type);
+      const ex0 = exp.exams[c.ei], n0 = consoleSeriesNo(ex0, s.si), n1 = consoleSeriesNo(ex0, s.si + 1) - 1; const no = n1 > n0 ? n0 + '\u2013' + n1 : n0; // console series number (each SPR counts)
       if (s.type === 'Scanogram') {
         const sc = ((exp.exams[c.ei] || {}).series || [])[s.si]; const list = (sc && sc.scanogram) || [];
-        return `<tr><td class="num">${k + 1}</td><td>${esc(ty)}</td><td colspan="5">${list.map(q => `${esc(cv(q['Scano angle']))}\u00b0 (${esc(scanoView(q['Scano angle'], isDecub(c.name)).replace(' (decub)', ', decub'))}): ${esc(cv(q.kV))} kV, ${esc(cv(q.mA))} mA`).join(' <span class="muted">then</span> ')}</td><td></td></tr>`;
+        return `<tr><td class="num">${no}</td><td>${esc(ty)}</td><td colspan="5">${list.map(q => `${esc(cv(q['Scano angle']))}\u00b0 (${esc(scanoView(q['Scano angle'], isDecub(c.name)).replace(' (decub)', ', decub'))}): ${esc(cv(q.kV))} kV, ${esc(cv(q.mA))} mA`).join(' <span class="muted">then</span> ')}</td><td></td></tr>`;
       }
-      if (s.type === 'ContrastPreset') return `<tr><td class="num">${k + 1}</td><td>Injector</td><td colspan="5">${esc(g(s, 'Name') || '\u2014')}${g(s, 'Flow Rate (mL/s)') ? ` <span class="muted">${esc(g(s, 'Flow Rate (mL/s)'))} mL/s, ${esc(g(s, 'Volume (mL)'))} mL</span>` : ''}</td><td></td></tr>`;
+      if (s.type === 'ContrastPreset') return `<tr><td class="num">${no}</td><td>Injector</td><td colspan="5">${esc(g(s, 'Name') || '\u2014')}${g(s, 'Flow Rate (mL/s)') ? ` <span class="muted">${esc(g(s, 'Flow Rate (mL/s)'))} mL/s, ${esc(g(s, 'Volume (mL)'))} mL</span>` : ''}</td><td></td></tr>`;
       const n = g(s, 'Recons (n)');
-      return `<tr><td class="num">${k + 1}</td><td>${esc(ty)}${s.label ? `<span class="sub">${esc(s.label)}</span>` : ''}</td><td class="num">${esc(g(s, 'kV') || '\u2014')}</td><td>${maCell(exp, c, s)}</td><td>${esc(g(s, 'Collimation') || '\u2014')}</td><td class="num">${esc(g(s, 'Pitch') || '\u2014')}</td><td class="num">${esc(g(s, 'Rotation time (s)') || '\u2014')}</td><td class="num">${esc(n)}</td></tr>`;
+      return `<tr><td class="num">${no}</td><td>${esc(ty)}${s.label ? `<span class="sub">${esc(s.label)}</span>` : ''}</td><td class="num">${esc(g(s, 'kV') || '\u2014')}</td><td>${maCell(exp, c, s)}</td><td>${esc(g(s, 'Collimation') || '\u2014')}</td><td class="num">${esc(g(s, 'Pitch') || '\u2014')}</td><td class="num">${esc(g(s, 'Rotation time (s)') || '\u2014')}</td><td class="num">${esc(n)}</td></tr>`;
     }).join('');
     const hasRecon = c.series.some(s => g(s, 'Recons (n)') !== '');
     return `<article class="pcard" data-k="${esc(r.rowKey)}" tabindex="0" role="button" aria-label="Open ${esc(c.name)}">

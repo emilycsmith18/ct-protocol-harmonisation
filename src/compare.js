@@ -324,6 +324,12 @@ function snapVals(f, values) {
   for (const v of order) { const a = anchors.find(x => Math.abs(num(x) - num(v)) <= tol + 1e-9); if (a !== undefined) to.set(v, a); else { anchors.push(v); to.set(v, v); } }
   return values.map(v => (to.has(v) ? to.get(v) : v));
 }
+/* The series number the scanner console shows for exam series examSi: the console numbers every SPR (scout) as its own
+   series, and counts series the comparison leaves out (e.g. SPRs and monitoring scans when those toggles are off). */
+function consoleSeriesNo(exam, examSi) {
+  let n = 1; ((exam && exam.series) || []).slice(0, examSi).forEach(s => { n += s.type === 'Scanogram' ? Math.max(1, (s.scanogram || []).length) : 1; });
+  return n;
+}
 function majorityValue(values) {
   const m = new Map();
   values.forEach(v => m.set(v, (m.get(v) || 0) + 1));
@@ -490,7 +496,7 @@ function applyRules(items, ci, R, rules, on) {
       if (on === 'series') {
         const hit = x => x.seriesType !== 'Scanogram' && !NON_DIAG.has(x.seriesType) && (r.setting === 'kV' ? /(^|\s)kV$/.test(x.param || '') : r.setting === 'mA' ? /AEC \/ mA|mA \/ AEC preset/.test(x.param || '') : x.param === r.setting);
         for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.area !== 'se' && x.area !== 'iq' && hit(x) && (!tol || withinPct(x.mine, x.target, r.tol))) items.splice(i, 1); }
-        if (!r.allow && !tol) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'important', kind: ruleKind(r), rule: true, series: (p.series.findIndex(q => q.si === z.si) + 1) || z.si + 1, seriesType: z.type, param: ruleSetName(r), mine: z.mine || '(blank)', target: ruleTarget(r) }));
+        if (!r.allow && !tol) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'important', kind: ruleKind(r), rule: true, series: (p.series.findIndex(q => q.si === z.si) + 1) || z.si + 1, seriesNo: consoleSeriesNo(exp.exams[p.ei], z.si), seriesType: z.type, param: ruleSetName(r), mine: z.mine || '(blank)', target: ruleTarget(r) }));
       } else {
         for (let i = items.length - 1; i >= 0; i--) { const x = items[i]; if (x.rowKey === p.rowKey && x.seriesType === 'Scanogram' && new RegExp('(^|\\s)' + r.setting + '$').test(x.param || '') && (!tol || withinPct(x.mine, x.target, r.tol))) items.splice(i, 1); }
         if (!r.allow && !tol) ruleCheck(r, exp, p).filter(z => !z.ok).forEach(z => items.push({ area: 'protocol', ptype: p.ptype, name: p.name, occ: p.occ, rowKey: p.rowKey, tier: 'tidy', kind: ruleKind(r), series: '', seriesType: 'Scanogram', param: 'SPR at ' + z.angle + '°: ' + r.setting, mine: z.mine || '(blank)', target: ruleTarget(r) + ' (rule)' }));
@@ -848,6 +854,11 @@ function todoFor(ci, R, rules, probe) {
   items.forEach(x => { if ((x.area === 'se' || x.area === 'iq') && x.tier === 'tidy' && x.param !== 'Preset name') x.tier = 'important'; }); // names / renames stay Tidy-up
   // ---- Manual preset and series rules: override the majority, applied last.
   applyRules(items, ci, R, rules, 'preset'); applyRules(items, ci, R, rules, 'series');
+  // Series as numbered on the console (each SPR is a series; left-out series still count). `series` stays the position
+  // in the compared protocol, which keys the item.
+  { const cell = new Map(R.rows.map(r => [r.rowKey, r.cells[ci]])), exams = R.preps[ci].exp.exams;
+    items.forEach(x => { if (x.area !== 'protocol' || !x.series || x.seriesNo) return; const c = cell.get(x.rowKey), s = c && c.series[x.series - 1];
+      if (s) x.seriesNo = consoleSeriesNo(exams[c.ei], s.si); }); }
   // Exact duplicates (same thing, same setting, same values) listed once.
   { const seen = new Set(); for (let i = 0; i < items.length; i++) { const x = items[i]; const k = [x.area, x.ptype, pkey(x.name), x.series, x.param, x.mine, x.target].join('\u0001'); if (seen.has(k)) items.splice(i--, 1); else seen.add(k); } }
   items.sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || (a.kind === 'Needs a decision') - (b.kind === 'Needs a decision') || a.ptype.localeCompare(b.ptype) || a.name.localeCompare(b.name, 'en-GB') || (a.series || 0) - (b.series || 0));
@@ -942,4 +953,4 @@ function alignRecons(list, { pair = false, ref = -1 } = {}) {
   });
 }
 
-export { snapVals, alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
+export { consoleSeriesNo, snapVals, alignRecons, regionRank, normPresets, compareAll, todoFor, todoVsRef, seUsage, RULE_SETTINGS, ruleValid, ruleText, isTol, ruleMatches, ruleCheck, majorityValue, fieldTier, buildProtocols, diffProtos, nkeyName, resolveMA, aecPresets, NON_DIAG, AEC_F, IQ_F, TIER_ORDER, cv, fv, isDecub, pkey, scanoView };
