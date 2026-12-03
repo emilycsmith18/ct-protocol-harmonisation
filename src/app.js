@@ -385,7 +385,7 @@ const activeAreas = () => AREAS.filter(a => areaOn(a[0]));
 const areaTog = a => { const t = AREA_TOG[a]; return t ? `<label class="tog mini" title="${t[2]}"><input type="checkbox" data-area="${a}" ${areaOn(a) ? 'checked' : ''}><span>${areaOn(a) ? 'Shown' : 'Not shown'}</span></label>` : ''; };
 const AREAS = [['se', 'SureExposure presets', 'Change in the SureExposure tables. Changing a preset changes every protocol that uses it.'],
   ['iq', 'SureIQ presets', 'Change in the SureIQ tables. Changing a preset changes every protocol that uses it.'],
-  ['protocol', 'Protocols', 'Change in the individual exam plans, grouped by protocol. Urgent protocols first.']];
+  ['protocol', 'Protocols', 'Change in the individual exam plans, grouped by body part and protocol in the order they appear on the scanner.']];
 function renderTodo() {
   renderRules();
   $('todoUrg').textContent = 'Urgent = SD more than 20% different from ' + basisName() + '.';
@@ -404,13 +404,12 @@ function renderTodo() {
     const its = items.filter(x => x.area === a);
     if (!its.length) return `<div class="area"><div class="areahead"><h3>${title}</h3><span class="muted">Nothing to change</span>${areaTog(a)}</div></div>`;
     const tc = TIERS.map(([k, n]) => { const c = its.filter(x => x.tier === k).length; return c ? `<span class="pill p-${k}">${c} ${n}</span>` : ''; }).join(' ');
-    let body = '';
-    const groups = new Map();
-    its.forEach(x => { const g = (x.ptype ? x.ptype + ' · ' : '') + x.name + (x.occ > 1 ? ` (${ordinal(x.occ)} entry)` : ''); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); });
-    const gl = [...groups.entries()].map(([g, xs]) => ({ g, xs: xs.sort((a, b) => TIER_ORDER[a.tier] - TIER_ORDER[b.tier] || (a.series || 0) - (b.series || 0)), top: Math.min(...xs.map(x => TIER_ORDER[x.tier])) }))
-      .sort((a, b) => a.top - b.top || a.g.localeCompare(b.g, 'en-GB'));
+    let body = '', lastRegion = null;
+    const gl = todoGroups(items, ci).find(z => z.area === a).groups;
     const a0 = a;
-    for (const { g, xs } of gl) {
+    for (const { g: g0, label, region, xs } of gl) {
+      const g = label;
+      if (region && region !== lastRegion) { lastRegion = region; body += `<tr class="regionhead"><th colspan="6">${esc(region)}</th></tr>`; }
       const k = xs[0].rowKey;
       const x0 = xs[0];
       const seKey = a === 'se' ? x0.ptype + '|' + pkey(x0.renameTo || (x0.kind === 'Rename preset' ? x0.target : x0.name)) : null;
@@ -443,8 +442,8 @@ $('copyTodo').onclick = async () => {
   const R = S.result; if (!R) return;
   const ci = todoIdx(); const x = R.preps[ci].exp;
   const AREA_NAME = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
-  const lines = [['Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Protocol', 'Series', 'Parameter', 'This scanner', 'Most scanners / options'].join('\t')];
-  for (const it of ['se', 'iq', 'protocol'].flatMap(ar => S.todos[ci].filter(z => z.area === ar))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
+  const lines = [['Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Body part', 'Protocol', 'Series', 'Parameter', 'This scanner', 'Most scanners / options'].join('\t')];
+  for (const it of todoGroups(S.todos[ci], ci).flatMap(sec => sec.groups.flatMap(g => g.xs.map(z => ({ ...z, region: g.region }))))) lines.push([x.label, AREA_NAME[it.area], TIERS.find(t => t[0] === it.tier)[1], it.kind, it.ptype, it.region, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
     it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(v => String(v ?? '').replace(/[\t\n]/g, ' ')).join('\t'));
   try { await navigator.clipboard.writeText(lines.join('\n')); toast(`Copied ${lines.length - 1} items for ${x.label}. Paste into Excel.`); }
   catch (e) { toast('Copy was blocked by the browser.'); }
@@ -452,14 +451,35 @@ $('copyTodo').onclick = async () => {
 
 
 /* ---------- to-do export: printable / tickable HTML checklist + CSV ---------- */
-function todoGroups(items) {
+/* Where each protocol sits on this scanner: its body-part group (e.g. Adult Head) and console position.
+   Protocols the scanner lacks take their group from the other scanners and go at the end of it. */
+function protoPlaces(ci) {
+  const R = S.result, prep = R.preps[ci], at = new Map(), regionAt = new Map();
+  for (const p of prep.protos) { at.set(p.rowKey, { region: p.region || p.ptype, ord: p.ei }); const g = p.region || p.ptype; if (!regionAt.has(g) || p.ei < regionAt.get(g)) regionAt.set(g, p.ei); }
+  const rows = new Map(R.rows.map(r => [r.rowKey, r]));
+  return rowKey => {
+    const r = rows.get(rowKey);
+    const pl = at.get(rowKey) || { region: (r && (r.region || r.ptype)) || 'Other', ord: Infinity };
+    const pt = { Adult: 0, Child: 1, Trauma: 2 }[(String(pl.region).match(/^(Adult|Child|Trauma)/) || [, ''])[1]] ?? 3;
+    const ro = regionAt.has(pl.region) ? regionAt.get(pl.region) : 1e6 + pt * 100 + regionRank(pl.region);
+    return { ...pl, ro };
+  };
+}
+function todoGroups(items, ci) {
   const out = [];
+  const place = protoPlaces(ci);
   for (const [a, title, note] of activeAreas()) {
     const its = items.filter(x => x.area === a);
     const groups = new Map();
     its.forEach(x => { const g = (x.ptype ? x.ptype + ' · ' : '') + x.name + (x.occ > 1 ? ` (${ordinal(x.occ)} entry)` : ''); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(x); });
-    const gl = [...groups.entries()].map(([g, xs]) => ({ g, xs: xs.sort((p, q) => TIER_ORDER[p.tier] - TIER_ORDER[q.tier] || (p.series || 0) - (q.series || 0)), top: Math.min(...xs.map(x => TIER_ORDER[x.tier])) }))
-      .sort((p, q) => p.top - q.top || p.g.localeCompare(q.g, 'en-GB'));
+    const gl = [...groups.entries()].map(([g, xs]) => {
+      const pl = a === 'protocol' ? place(xs[0].rowKey) : null;
+      return { g, label: pl ? xs[0].name + (xs[0].occ > 1 ? ` (${ordinal(xs[0].occ)} entry)` : '') : g, region: pl ? pl.region : '', pl,
+        xs: xs.sort((p, q) => TIER_ORDER[p.tier] - TIER_ORDER[q.tier] || (p.series || 0) - (q.series || 0)), top: Math.min(...xs.map(x => TIER_ORDER[x.tier])) };
+    });
+    // Protocols in the scanner's own order: body-part group, then console position. Presets: highest priority first.
+    if (a === 'protocol') gl.sort((p, q) => p.pl.ro - q.pl.ro || p.pl.ord - q.pl.ord || p.g.localeCompare(q.g, 'en-GB'));
+    else gl.sort((p, q) => p.top - q.top || p.g.localeCompare(q.g, 'en-GB'));
     out.push({ area: a, title, note, groups: gl, n: its.length });
   }
   return out;
@@ -472,9 +492,11 @@ function checklistHTML(ci) {
   const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   const cnt = k => items.filter(x => x.tier === k).length;
   const val = (p, v) => v === '' ? '<span class="mut">Not set</span>' : esc(prettify(p, v));
-  const sections = todoGroups(items).map(sec => {
+  const sections = todoGroups(items, ci).map(sec => {
     if (!sec.n) return `<section><h2>${sec.title}</h2><p class="none">Nothing to change.</p></section>`;
-    const groups = sec.groups.map(({ g, xs }) => {
+    let lastRegion = null;
+    const groups = sec.groups.map(({ label: g, region, xs }) => {
+      const rh = region && region !== lastRegion ? (lastRegion = region, `<h4 class="region">${esc(region)}</h4>`) : '';
       const used = sec.area !== 'protocol' && xs[0].usedBy && xs[0].usedBy.length ? `<div class="used">Used by ${xs[0].usedBy.length}: ${esc(xs[0].usedBy.join(', '))}</div>` : '';
       const rows = xs.map(x => {
         const id = itemId(x);
@@ -487,10 +509,10 @@ function checklistHTML(ci) {
           <span class="chg"><span class="from">${val(x.param, x.mine)}${x.sdMine ? ` <span class="mut">(SD ${esc(x.sdMine)})</span>` : ''}</span><span class="arr">→</span><span class="to">${target}</span></span>
           <span class="kind">${esc(x.kind)}</span></span></label></li>`;
       }).join('');
-      return `<div class="grp"><h3>${esc(g)}</h3>${used}<ul>${rows}</ul></div>`;
+      return `<div class="grp">${rh}<h3>${esc(g)}</h3>${used}<ul>${rows}</ul></div>`;
     }).join('');
     const [g1, ...gr] = groups.split('<div class="grp">').filter(Boolean);
-    return `<section><div class="keep"><h2>${sec.title} <span class="cnt">${sec.n}</span></h2><p class="note">${esc(cnt('urgent') ? sec.note : sec.note.replace('Urgent protocols first', 'Highest priority first'))}</p><div class="grp">${g1}</div>${gr.map(x => '<div class="grp">' + x).join('')}</section>`;
+    return `<section><div class="keep"><h2>${sec.title} <span class="cnt">${sec.n}</span></h2><p class="note">${esc(sec.note)}</p><div class="grp">${g1}</div>${gr.map(x => '<div class="grp">' + x).join('')}</section>`;
   }).join('');
   const key = 'ctpc-check:' + exp.label + '|' + (exp.phase || '') + '|' + (exp.date || '');
   const SCRIPT = `(function(){var K=${JSON.stringify(key)};var st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
@@ -520,7 +542,7 @@ h1{font:600 1.7rem/1.15 var(--cond);margin:0}
 section{margin-top:22px}h2{font:600 1.2rem/1.2 var(--cond);margin:0 0 2px;border-bottom:2px solid var(--line);padding-bottom:4px}
 h2 .cnt{font:500 .8rem var(--mono);color:var(--mut)}.note{margin:4px 0 10px;font-size:.84rem;color:var(--mut)}.none{color:var(--mut)}
 .grp{background:var(--card);border:1px solid var(--line);border-radius:8px;margin:10px 0;padding:10px 14px;break-inside:avoid}
-h3{margin:0;font-size:.98rem}.used{font-size:.78rem;color:var(--mut);margin-top:2px}
+h3{margin:0;font-size:.98rem}h4.region{margin:-10px -14px 8px;padding:6px 14px;background:var(--bg);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;font:600 .78rem/1.2 var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}.used{font-size:.78rem;color:var(--mut);margin-top:2px}
 ul{list-style:none;margin:6px 0 0;padding:0}li{border-top:1px solid var(--line)}li:first-child{border-top:0}
 label{display:flex;gap:12px;padding:9px 0;cursor:pointer;align-items:flex-start}
 input[type=checkbox]{position:absolute;opacity:0}
@@ -582,9 +604,9 @@ $('dlCsv').onclick = () => {
   if (!S.result) return; const ci = todoIdx(); const x = S.result.preps[ci].exp;
   const q = v => { v = String(v ?? ''); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   const AN = { se: 'SureExposure preset', iq: 'SureIQ preset', protocol: 'Protocol' };
-  const lines = [['Done', 'Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Item', 'Series', 'Setting', 'This scanner', 'Most scanners / options'].join(',')];
-  for (const sec of todoGroups(S.todos[ci])) for (const { xs } of sec.groups) for (const it of xs)
-    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
+  const lines = [['Done', 'Scanner', 'Where', 'Priority', 'Issue', 'Patient type', 'Body part', 'Item', 'Series', 'Setting', 'This scanner', 'Most scanners / options'].join(',')];
+  for (const sec of todoGroups(S.todos[ci], ci)) for (const { xs, region } of sec.groups) for (const it of xs)
+    lines.push(['', x.label, AN[it.area], TIER_NAME[it.tier], it.kind, it.ptype, region, it.name, it.series ? (it.seriesNo || it.series) + ' ' + typeName(it.seriesType) : typeName(it.seriesType || ''), it.param, it.mine,
       it.kind === 'Needs a decision' ? it.options.map(o => `${o.value} (${o.scanners.join(', ')})`).join(' | ') : it.target].map(q).join(','));
   offer(fileStem(ci) + '.csv', '﻿' + lines.join('\r\n'));
 };

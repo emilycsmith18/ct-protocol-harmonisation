@@ -57,7 +57,7 @@ The full comparison behaviour and priority rules are documented in [`docs/rules.
 
 ## Harmonisation review list
 
-For each scanner the application can build a review list showing what differs from the selected comparison basis.
+For each scanner the application can build a review list showing what differs from the selected comparison basis. Protocol changes are grouped by body part (Adult Head, Adult Neck and so on) and listed in the order the protocols appear on that scanner, so the list can be worked through at the console.
 
 Current priority tiers are:
 
