@@ -123,15 +123,16 @@ function buildProtocols(exp, o) {
         for (const [opt, keys] of Object.entries(SCAN_OPTS)) if (o[opt]) for (const k of keys) if (k in s.params) add(k, s.params[k]);
         // Scan start: the export's Start field, P (manual button press) or A (automatic). Tidy-up.
         if (o.includeStart && 'Start' in s.params) add(START_F, s.params.Start);
-        if ((o.reconGroups || []).includes('slices') && !NON_DIAG.has(type)) add('Reformats (MultiView)', mvText(s.multiview));
         if (o.includeCardiac && s.recons.some(r => 'Cardiac Phase' in r)) add(RECON_CARDIAC_F, [...new Set(s.recons.map(r => cv(r['Cardiac Phase'])).filter(v => v && v !== '***'))].sort().join(' / ') || '***');
       }
       let reconsOut = null;
       if (RK && type !== 'Scanogram') {
         // Reconstructions are matched by content, not console order: normalise, then sort by settings.
+        const mvOf = RK.has('Slice interval (mm)') ? mvByVolume(s) : null;
         const recs = s.recons.map(r => {
           const rf = [];
           for (const k of RECON_CORE) if (k in r && RK.has(k)) rf.push(k === 'SUREIQ' ? iqField(exp, r[k]) : [k === 'Reconstruction' ? 'Recon type' : k, k === 'Reconstruction' ? cv(r[k]).replace(/\d+$/, '') : cv(r[k])]);
+          if (mvOf && mvOf.has(r)) rf.push(['MultiView', mvOf.get(r)]);
           return { fields: rf, desc: JSON.stringify(rf.filter(x => x[1] !== '').map(x => [x[0], x[1]])), name: cv(r.Reconstruction), match: { FC: cv(r.FC), SUREIQ: iqField(exp, r.SUREIQ)[1], 'Recon Process': cv(r['Recon Process']) } };
         }).map(r => { const m = new Map(r.fields); r.sortKey = JSON.stringify(['Recon type', 'Slice Thickness (mm)', 'FC', 'SUREIQ', 'Recon Process', 'SEMAR'].map(k => m.get(k) || '')) + r.desc; return r; })
           .sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0)); // line up by what the recon is, not console order
@@ -150,35 +151,29 @@ function buildProtocols(exp, o) {
   return { protos, excluded };
 }
 
-/* MultiView reformats on a series, as one comparable value. Export columns: name, then thickness and interval for Axial,
-   Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Only the planes and their thickness / interval
-   are compared: rendering (MIP / MinIP), order and MultiView numbering are ignored. Identical MultiViews are counted, not
-   merged: each is made from a different volume (e.g. soft tissue and bone), which the export does not name, so two identical
-   MultiViews are not the same as one. Planes sharing a thickness / interval are written together ('Axial + Coronal 2.0/2.0 mm'). */
+/* MultiView reformats, compared as a setting of the volume they are made from. The export lists a series' MultiViews in one
+   table without naming their volume, but MultiViewN is made from VolumeN (a series never has more MultiViews than volumes, and
+   a series with only MultiView2 has it beside Volume2). Each Volume recon gets its MultiView, or 'No MultiView'. Export columns: name,
+   then thickness and interval for Axial, Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Only
+   the planes and their thickness / interval are compared, not rendering. Planes sharing a thickness / interval are written
+   together ('Axial + Coronal 2.0/2.0 mm'). */
 function mvOne(v) {
   const mm = x => cv(x).replace(/\s*mm$/, '');
   const p = [['Axial', 1], ['Coronal', 3], ['Sagittal', 5]].filter(([, i]) => cv(v[i]) && cv(v[i]) !== '***').map(([n, i]) => [n, `${mm(v[i])}/${mm(v[i + 1])} mm`]);
   const by = new Map(); p.forEach(([n, t]) => { if (!by.has(t)) by.set(t, []); by.get(t).push(n); });
   return [...by].map(([t, ns]) => ns.join(' + ') + ' ' + t).join(', ');
 }
-function mvText(rows) {
-  const n = new Map(); (rows || []).map(mvOne).filter(Boolean).forEach(r => n.set(r, (n.get(r) || 0) + 1));
-  const out = [...n.keys()].sort().map(r => (n.get(r) > 1 ? n.get(r) + ' × ' : '') + r);
-  return out.length ? out.join('; ') : 'None';
+function mvByVolume(s) {
+  const vols = s.recons.filter(r => /^Volume\d*$/i.test(cv(r.Reconstruction)));
+  const NO = 'No MultiView', out = new Map(vols.map(r => [r, NO])), left = [];
+  (s.multiview || []).forEach(row => {
+    const n = (cv(row[0]).match(/(\d+)$/) || [])[1];
+    const v = n && vols.find(r => cv(r.Reconstruction).replace(/^\D+/, '') === n);
+    if (v && out.get(v) === NO) out.set(v, mvOne(row) || NO); else left.push(row);
+  });
+  left.forEach(row => { const v = vols.find(r => out.get(r) === NO); if (v) out.set(v, mvOne(row) || NO); }); // numbering that doesn't match: in order
+  return out;
 }
-/* What to do about a MultiView difference, from the two values mvText gives: which MultiViews to change, add or remove. */
-function mvList(v) { return v === 'None' || !v ? [] : v.split('; ').flatMap(t => { const m = t.match(/^(\d+) × (.*)$/); return m ? Array(+m[1]).fill(m[2]) : [t]; }); }
-function mvChange(mine, target) {
-  const a = mvList(mine), b = mvList(target);
-  const onlyA = [...a], onlyB = [];
-  b.forEach(t => { const i = onlyA.indexOf(t); if (i >= 0) onlyA.splice(i, 1); else onlyB.push(t); });
-  const out = [], k = Math.min(onlyA.length, onlyB.length);
-  for (let i = 0; i < k; i++) out.push(`change a MultiView from ${onlyA[i]} to ${onlyB[i]}`);
-  onlyB.slice(k).forEach(t => out.push('add a MultiView: ' + t));
-  onlyA.slice(k).forEach(t => out.push('remove the MultiView ' + t));
-  return out.length ? out.join('; ').replace(/^./, c => c.toUpperCase()) : '';
-}
-const mvKinds = items => { items.forEach(x => { if (x.param === 'Reformats (MultiView)' && x.kind !== 'Needs a decision' && x.target !== '') { const c = mvChange(x.mine, x.target); if (c) x.kind = c; } }); return items; };
 /* A recon's SureIQ is compared by what the preset does, not what it's called: scanners name the same preset differently
    (e.g. 'AiCE Body' vs 'Body Volume AiCE'). Field = ['SUREIQ', settings key, name shown]. Names are handled in the SureIQ section. */
 const IQ_SET = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'Filter', 'BHC'];
@@ -409,7 +404,7 @@ function presetNameItem(items, area, v, peers, labelOf, seriesType) {
 }
 // Reconstruction settings that change the image; the only ones listed on to-do lists.
 const RECON_SIG = ['FC', 'SUREIQ', 'Recon Process', 'SEMAR'];
-const RECON_LISTED = RECON_SIG.concat('Filter', 'BHC', 'OSR', 'Slice interval (mm)', 'D-FOV', ...RECON_POSITION_F); // each only present when its toggle is on
+const RECON_LISTED = RECON_SIG.concat('Filter', 'BHC', 'OSR', 'Slice interval (mm)', 'MultiView', 'D-FOV', ...RECON_POSITION_F); // each only present when its toggle is on
 /* Which protocols use each SureExposure preset on one scanner: every User protocol, whatever is being compared.
    Map 'Adult|<preset key>' -> Set of protocol names. */
 const _seUse = new WeakMap();
@@ -889,7 +884,7 @@ function todoFor(ci, R, rules, probe) {
 /* Review list against a reference scanner: the scanner is compared with the reference counted twice, so the reference
    always outweighs it and every target is the reference's value. o = the comparison options used for R. */
 function todoVsRef(ci, R, rules, o) {
-  const ri = R.refIdx; if (ri < 0) return mvKinds(todoFor(ci, R, rules));
+  const ri = R.refIdx; if (ri < 0) return todoFor(ci, R, rules);
   if (ci === ri) return [];
   const me = R.preps[ci].exp, ref = R.preps[ri].exp, rl = ref.label;
   const R2 = compareAll([me, ref, { ...ref, id: ref.id + '#ref2' }], o, 'majority', true);
@@ -899,7 +894,7 @@ function todoVsRef(ci, R, rules, o) {
     else if (x.kind === 'Uncommon protocol' || x.kind === 'Uncommon preset') { x.kind = x.kind.replace('Uncommon', 'Not on reference:'); x.target = 'Not on ' + rl + ': keep, rename or remove'; }
     else if (x.kind === 'Differs from majority') x.kind = 'Differs from ' + rl;
   });
-  return mvKinds(items);
+  return items;
 }
 
 /* Pair recons one to one (each recon in `as` with a different recon in `bs`) so the pairs agree on as many settings as
