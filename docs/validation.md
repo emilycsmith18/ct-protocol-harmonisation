@@ -13,7 +13,9 @@ The comparison engine reproduced the established benchmark figures:
 | PRE | 43.9% (1,558 pairs) | 36.3% (738 pairs) |
 | POST | 86.6% (3,688 pairs) | 87.3% (1,064 pairs) |
 
-These figures use the default options (no recon or monitoring-scan comparison), which later changes to what the recon and monitoring toggles count have not altered.
+These figures were produced on 19 November 2026 with the default options of the time (no recon or monitoring-scan comparison). Since then the defaults also compare cardiac/ECG settings, and treat time resolution within 1 ms and wait time within 1 s as matching, so the current version's figures on this dataset may differ. They have not yet been re-run.
+
+Later comparison changes (for example recon pairing, matching tolerances and the fields that are never compared) were checked on a smaller set of four real exports: before/after review lists were compared item by item, and deliberate single-setting changes were confirmed to produce exactly the expected items.
 
 The tool has also been exercised in-browser across the nine-scanner POST set, including comparison views, review lists, manual rules, spelling handling, reference mode and one-scanner view.
 

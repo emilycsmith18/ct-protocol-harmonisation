@@ -128,6 +128,12 @@ src/fonts/             bundled IBM Plex fonts and licence
 ```
 
 
+## Licence
+
+CT Protocol Compare is free to use, study and modify for any non-commercial purpose under the [PolyForm Noncommercial License 1.0.0](LICENSE). Use by charities, educational institutions, public research and public health organisations (including NHS organisations) and government institutions counts as non-commercial, regardless of how they are funded. It is source-available rather than open source: commercial use, such as selling it or building it into a paid product or service, needs permission from the copyright holder.
+
+The bundled IBM Plex fonts are licensed separately under the SIL Open Font License (see `src/fonts/`).
+
 ## Questions or feedback
 
 If you want to discuss the tool, its behaviour or a potential change, please raise an issue in the repository.

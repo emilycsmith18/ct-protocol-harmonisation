@@ -1,7 +1,8 @@
 {
   "name": "ct-protocol-compare",
   "private": false,
-  "version": "0.1.1",
+  "version": "0.2.3",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Browser-based comparison and harmonisation of Canon CT protocol exports",
   "scripts": {
     "dev": "vite",
