@@ -77,11 +77,9 @@ Real scanner exports are intentionally not included in this repository.
 
 ## Validation
 
-The parser has been cross-checked against **18 real Canon Aquilion exports** from the validation dataset and produced identical parsed output to the independent reference implementation on all 18.
+The parser has been cross-checked against **18 real Canon Aquilion exports** and produced identical parsed output to the independent reference implementation on all 18.
 
-The comparison engine also reproduced the established benchmark figures used during development. The validation scope, benchmark figures and known limitations are documented in [`docs/validation.md`](docs/validation.md).
-
-Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems running V10.x software. Other vendors and other model/software generations should not be assumed equivalent without validation.
+Current validated scope is Canon Aquilion Prime SP and Aquilion ONE 320 systems running V10.x software. Other vendors and other model/software generations should not be assumed equivalent without validation. Review lists have not been independently checked against every value on every scanner console.
 
 ## Build it yourself
 
