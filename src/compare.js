@@ -152,17 +152,33 @@ function buildProtocols(exp, o) {
 
 /* MultiView reformats on a series, as one comparable value. Export columns: name, then thickness and interval for Axial,
    Coronal and Sagittal ('***' = plane off), then Rendering Average / MIP / MinIP. Only the planes and their thickness / interval
-   are compared: rendering (MIP / MinIP), order and MultiView numbering are ignored. */
+   are compared: rendering (MIP / MinIP), order and MultiView numbering are ignored. Identical MultiViews are counted, not
+   merged: each is made from a different volume (e.g. soft tissue and bone), which the export does not name, so two identical
+   MultiViews are not the same as one. Planes sharing a thickness / interval are written together ('Axial + Coronal 2.0/2.0 mm'). */
+function mvOne(v) {
+  const mm = x => cv(x).replace(/\s*mm$/, '');
+  const p = [['Axial', 1], ['Coronal', 3], ['Sagittal', 5]].filter(([, i]) => cv(v[i]) && cv(v[i]) !== '***').map(([n, i]) => [n, `${mm(v[i])}/${mm(v[i + 1])} mm`]);
+  const by = new Map(); p.forEach(([n, t]) => { if (!by.has(t)) by.set(t, []); by.get(t).push(n); });
+  return [...by].map(([t, ns]) => ns.join(' + ') + ' ' + t).join(', ');
+}
 function mvText(rows) {
-  const planes = [['Axial', 1], ['Coronal', 3], ['Sagittal', 5]];
-  const one = v => {
-    const mm = x => cv(x).replace(/\s*mm$/, '');
-    const p = planes.filter(([, i]) => cv(v[i]) && cv(v[i]) !== '***').map(([n, i]) => `${n} ${mm(v[i])}/${mm(v[i + 1])} mm`);
-    return p.join(', ');
-  };
-  const out = [...new Set((rows || []).map(one).filter(Boolean))].sort();
+  const n = new Map(); (rows || []).map(mvOne).filter(Boolean).forEach(r => n.set(r, (n.get(r) || 0) + 1));
+  const out = [...n.keys()].sort().map(r => (n.get(r) > 1 ? n.get(r) + ' × ' : '') + r);
   return out.length ? out.join('; ') : 'None';
 }
+/* What to do about a MultiView difference, from the two values mvText gives: which MultiViews to change, add or remove. */
+function mvList(v) { return v === 'None' || !v ? [] : v.split('; ').flatMap(t => { const m = t.match(/^(\d+) × (.*)$/); return m ? Array(+m[1]).fill(m[2]) : [t]; }); }
+function mvChange(mine, target) {
+  const a = mvList(mine), b = mvList(target);
+  const onlyA = [...a], onlyB = [];
+  b.forEach(t => { const i = onlyA.indexOf(t); if (i >= 0) onlyA.splice(i, 1); else onlyB.push(t); });
+  const out = [], k = Math.min(onlyA.length, onlyB.length);
+  for (let i = 0; i < k; i++) out.push(`change a MultiView from ${onlyA[i]} to ${onlyB[i]}`);
+  onlyB.slice(k).forEach(t => out.push('add a MultiView: ' + t));
+  onlyA.slice(k).forEach(t => out.push('remove the MultiView ' + t));
+  return out.length ? out.join('; ').replace(/^./, c => c.toUpperCase()) : '';
+}
+const mvKinds = items => { items.forEach(x => { if (x.param === 'Reformats (MultiView)' && x.kind !== 'Needs a decision' && x.target !== '') { const c = mvChange(x.mine, x.target); if (c) x.kind = c; } }); return items; };
 /* A recon's SureIQ is compared by what the preset does, not what it's called: scanners name the same preset differently
    (e.g. 'AiCE Body' vs 'Body Volume AiCE'). Field = ['SUREIQ', settings key, name shown]. Names are handled in the SureIQ section. */
 const IQ_SET = ['FC', 'Recon Process', 'Boost3D', 'OSR', 'Filter', 'BHC'];
@@ -873,7 +889,7 @@ function todoFor(ci, R, rules, probe) {
 /* Review list against a reference scanner: the scanner is compared with the reference counted twice, so the reference
    always outweighs it and every target is the reference's value. o = the comparison options used for R. */
 function todoVsRef(ci, R, rules, o) {
-  const ri = R.refIdx; if (ri < 0) return todoFor(ci, R, rules);
+  const ri = R.refIdx; if (ri < 0) return mvKinds(todoFor(ci, R, rules));
   if (ci === ri) return [];
   const me = R.preps[ci].exp, ref = R.preps[ri].exp, rl = ref.label;
   const R2 = compareAll([me, ref, { ...ref, id: ref.id + '#ref2' }], o, 'majority', true);
@@ -883,7 +899,7 @@ function todoVsRef(ci, R, rules, o) {
     else if (x.kind === 'Uncommon protocol' || x.kind === 'Uncommon preset') { x.kind = x.kind.replace('Uncommon', 'Not on reference:'); x.target = 'Not on ' + rl + ': keep, rename or remove'; }
     else if (x.kind === 'Differs from majority') x.kind = 'Differs from ' + rl;
   });
-  return items;
+  return mvKinds(items);
 }
 
 /* Pair recons one to one (each recon in `as` with a different recon in `bs`) so the pairs agree on as many settings as
