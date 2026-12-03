@@ -2,9 +2,9 @@
 
 CT Protocol Compare helps clearly view CT protocol exports, compare across scanners to identify meaningful differences, and create practical harmonisation review lists. At the present time it has only been tested with protocol exports from Canon Aquilion CT scanners.
 
-**[Download the standalone HTML file from a release →](https://github.com/emilycsmith18/ct-protocol-harmonisation/releases)**
+**[Use it online →](https://emilycsmith18.github.io/ct-protocol-harmonisation/)** · **[Download the standalone HTML file from a release →](https://github.com/emilycsmith18/ct-protocol-harmonisation/releases)**
 
-Each release provides `ct-protocol-harmonisation.html`, a self-contained copy of the application. Download that file and open it directly in a browser; no installation or web server is required.
+The online version always runs the latest release. Each release also provides `ct-protocol-harmonisation.html`, a self-contained copy of the application: download that file and open it directly in a browser, with no installation, web server or internet connection required.
 
 ## Using CT Protocol Compare
 
