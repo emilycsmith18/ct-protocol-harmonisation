@@ -52,11 +52,15 @@ function seLookup(exp) {
   return m;
 }
 
+/* Per-phase values ('All Angio / ECG TAVI'). The export puts spaces round the phase separator, so a slash inside a
+   SureExposure preset name ('All Large Pt/Chest', 'All Colon/KUB') is not a phase break. Unspaced numbers ('150/200') still split. */
+const phaseParts = v => { const s = String(v || '').trim(); if (!s) return [];
+  return (/\s\/\s/.test(s) ? s.split(/\s+\/\s+/) : /^[\d.*\s/]+$/.test(s) ? s.split('/') : [s]).map(t => t.trim()).filter(Boolean); };
 function resolveMA(params, ptype, lookup) {
   const ma = isNA(params.mA) ? '' : params.mA;
   const ph3 = params['mA Phase1/Phase2/Phase3'];
   const ph = !isNA(ph3) ? ph3 : params['mA Phase1/Phase2'];
-  if (!ma && !isNA(ph)) return ph.split('/').map(x => resolveMA({ ...params, mA: x.trim() }, ptype, lookup)).join(' // ');
+  if (!ma && !isNA(ph)) return phaseParts(ph).map(x => resolveMA({ ...params, mA: x }, ptype, lookup)).join(' // ');
   if (ma === '' || ma === '***' || ma === 'P ***') return 'raw:' + ma;
   if (/^[\d.]+$/.test(ma)) return 'fixed ' + ma + ' mA';
   if (ma.endsWith('Manual')) return 'AEC ' + aecStr(params);
@@ -403,7 +407,7 @@ function seUsage(prep) {
     for (const sr of ex.series) {
       const q = sr.params || {};
       const raw = cv(q.mA) || cv(q['mA Phase1/Phase2/Phase3']) || cv(q['mA Phase1/Phase2']);
-      raw.split('/').map(t => t.trim()).filter(Boolean).forEach(t => { const k = pt + '|' + pkey(t); if (!used.has(k)) used.set(k, new Set()); used.get(k).add(ex.name); });
+      phaseParts(raw).forEach(t => { const k = pt + '|' + pkey(t); if (!used.has(k)) used.set(k, new Set()); used.get(k).add(ex.name); });
     }
   }
   _seUse.set(exp, used);
@@ -825,7 +829,7 @@ function todoFor(ci, R, rules, probe) {
     const myExp = R.preps[ci].exp;
     const presetSD = (exp, pt, name) => { const v = normPresets(exp, 'se').get(pt + '|' + pkey(name)); const n = v ? parseFloat(cv(v.rec.SD)) : NaN; return isFinite(n) ? n : null; };
     const majSD = (pt, name) => { const m = majorityValue(R.preps.map(p => presetSD(p.exp, pt, name)).filter(v => v !== null).map(String)); return m === null ? null : +m; };
-    const viaPresets = (v, pt, own) => { const t = String(v || '').split('/').map(z => z.trim()).filter(Boolean); if (!t.length) return [];
+    const viaPresets = (v, pt, own) => { const t = phaseParts(v); if (!t.length) return [];
       const out = t.map(z => (own ? presetSD(myExp, pt, z) : null) ?? majSD(pt, z)); return out.some(n => n === null) ? [] : out; };
     const vals = (x, v, own) => { if (x.param === 'SD') return num(v); const a = sds(v); if (a.length) return a;
       return /AEC preset|AEC \/ mA/.test(x.param || '') ? viaPresets(v, x.ptype === 'Child' ? 'Child' : 'Adult', own) : []; };

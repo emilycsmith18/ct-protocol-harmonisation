@@ -73,7 +73,7 @@ Diagnostic series always compare:
 - pitch (the export gives pitch as a type, e.g. Standard or Detail; vHP scans give one per phase, e.g. Standard/Detail, compared as their pitch)
 - rotation time
 
-SureExposure and SureIQ presets are compared separately as well as being resolved where needed for protocol comparison.
+SureExposure and SureIQ presets are compared separately as well as being resolved where needed for protocol comparison. A series' SureExposure value is split into phases only at a spaced slash (`All Angio / ECG TAVI`), so preset names containing a slash (`Large Pt/Chest`, `Colon/KUB`) are kept whole: their SD is checked, and the protocols using them are counted.
 
 ## Harmonisation review priorities
 
