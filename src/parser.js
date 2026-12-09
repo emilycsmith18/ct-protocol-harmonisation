@@ -159,6 +159,10 @@ function parseEP(text) {
       let vals = tds.map(c => norm(c[1]));
       if (hdr.length === 1 && hdr[0] === '__MV__') { st.series.multiview.push(vals); return; }
       vals = vals.filter((v, ix) => !(tds[ix][2].colspan && v === ''));
+      // Shuttle helical rows have a Mode heading but leave out its (blank) cell, so every later value would sit one
+      // column early (collimation under Mode, kV under Pitch...). Spot that by a collimation under Mode and skip Mode.
+      const mi = hdr.indexOf('Mode');
+      if (vals.length === hdr.length - 1 && mi >= 0 && hdr[mi + 1] === 'Collimation' && /^\d+(\.\d+)?\s*x\s*\d+$/.test(vals[mi] || '')) vals.splice(mi, 0, '');
       const rec = {};
       const L = Math.min(hdr.length, vals.length);
       for (let x = 0; x < L; x++) rec[hdr[x]] = vals[x];

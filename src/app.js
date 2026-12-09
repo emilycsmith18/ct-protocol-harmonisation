@@ -226,7 +226,25 @@ function renderExports() {
     <thead><tr><th><span class="sr" title="Include in comparison">Use</span></th><th>Scanner</th><th>Tag</th><th>Report date</th><th>Model · software</th>
     <th class="num" title="Exam plans in every tree (User, Default, Service)">All plans</th><th class="num">User plans</th><th class="num" title="Series in every tree, SPRs excluded">Series</th><th class="num" title="Entries in the User SureExposure tables, adult and child">SureExposure presets</th><th class="num" title="User plans compared after exclusions">Compared</th><th>Source</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = User protocols left after the exclusions below.</p>`;
+    <div class="exclrow"><p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = User protocols left after the exclusions.</p>
+    ${S.result ? `<button class="btn small" type="button" id="exclOpen">Not compared (${int(S.result.preps.reduce((n, p) => n + p.excluded.length, 0))})</button>` : ''}</div>`;
+}
+/* The User protocols each scanner leaves out of the comparison, and why, so nothing drops out unseen. */
+const EXCL_WHY = { 'Trauma': 'Trauma section, or "trauma" / "bastion" in the name (Trauma toggle)', 'QA / non-clinical': 'Name suggests QA or non-clinical use: QA, phantom, calibration, research, service, test or backup (QA / non-clinical toggle)', 'Subtraction': '"Subtract" in the name (Subtraction toggle)', 'Paediatric': 'Paediatric protocol (Paediatric toggle)', 'No diagnostic series': 'Only SPRs or monitoring scans were found' };
+function exclDialog() {
+  const R = S.result; if (!R) return;
+  let d = $('exclDlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'exclDlg'; d.className = 'excl'; document.body.appendChild(d);
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); }); }
+  const secs = R.preps.map(p => {
+    const by = new Map(); p.excluded.forEach(z => { if (!by.has(z.why)) by.set(z.why, []); by.get(z.why).push(z); });
+    const body = [...by].map(([why, zs]) => `<h4>${esc(why)} <span class="muted">· ${zs.length}</span></h4><p class="note">${esc(EXCL_WHY[why] || '')}</p>
+      <ul>${zs.map(z => `<li>${esc(z.name)} <span class="muted">${esc([z.ptype, z.region].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>`).join('');
+    return `<section><h3>${esc(p.exp.label)} <span class="muted">· ${p.excluded.length} not compared</span></h3>${body || '<p class="note">Every User protocol is compared.</p>'}</section>`;
+  }).join('');
+  d.innerHTML = `<div class="head"><h2>Not compared</h2><button class="btn small close" type="button">Close</button></div>
+    <p class="note">User protocols each scanner leaves out of the comparison under the current options. Protocols only in the factory Default or Service trees are never compared and are not listed. Change the toggles above to include any of these.</p>${secs}`;
+  d.showModal();
 }
 $('exportsTable').addEventListener('change', e => {
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
@@ -237,6 +255,7 @@ $('exportsTable').addEventListener('change', e => {
   renderAll();
 });
 $('exportsTable').addEventListener('click', e => {
+  if (e.target.id === 'exclOpen') { exclDialog(); return; }
   if (!e.target.classList.contains('rm')) return;
   const tr = e.target.closest('tr[data-id]');
   S.exports = S.exports.filter(y => y.id !== tr.dataset.id);

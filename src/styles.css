@@ -374,3 +374,14 @@ table.detail tr.sub th { background: var(--sunk); font: 500 .74rem/1.2 var(--f-b
 
 /* Shown when the page is a saved comparison */
 .savednote { margin-left: 12px; padding: 2px 8px; border-radius: 4px; font-size: 12px; background: var(--accent-soft); }
+
+/* Not compared: a button under the exports table opens the list of left-out protocols per scanner. */
+.exclrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-top: 6px; }
+dialog.excl { width: min(760px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow: auto; padding: 18px 20px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--surface); color: var(--ink); }
+dialog.excl::backdrop { background: rgb(0 0 0 / .35); }
+dialog.excl .head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+dialog.excl section { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; }
+dialog.excl h4 { margin: 10px 0 0; font-size: .9rem; }
+dialog.excl h4 + .note { margin: 2px 0 4px; }
+dialog.excl ul { margin: 0; padding-left: 18px; }
+dialog.excl li { margin: 1px 0; }
