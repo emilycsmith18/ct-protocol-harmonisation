@@ -6,6 +6,7 @@ These are the current behaviours that should not be changed accidentally. They a
 
 - Reads Canon Aquilion EP Export `ProtocolSummary.html` files in the browser.
 - Compares **User** protocols; factory Default and Service trees are excluded.
+- Each series is recognised by the series-type icon in its header. Where the export leaves the icon blank (e.g. the shuttle helical `Sh-Helical` used for perfusion), the header text gives the series type, so the series is not lost.
 - Scanner labels are inferred from folder names because the export itself does not contain a reliable scanner name; users can correct them.
 - Current tested scope is Aquilion Prime SP and Aquilion ONE 320, software V10.x.
 - Real exports remain on the user's device and are not uploaded by the app.

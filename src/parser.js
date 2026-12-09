@@ -194,7 +194,9 @@ function parseEP(text) {
       } else if (tag === 'img' && st.cells.length) {
         const m = /^images\/([\w-]+)\.png/.exec(a.src || '');
         const top = st.cells[st.cells.length - 1];
-        if (m && top[0] === 'th') top[2]._img = m[1];
+        // A series header carries an icon named after the series type. Some types have a blank icon (<img src="">, e.g.
+        // Sh-Helical, the shuttle helical used for perfusion): '' here, and the header text gives the type instead.
+        if (top[0] === 'th') top[2]._img = m ? m[1] : '';
       }
     },
     end(tag) {
@@ -203,7 +205,7 @@ function parseEP(text) {
       else if (tag === 'th' || tag === 'td') {
         if (st.cells.length) {
           const cell = st.cells.pop();
-          if (cell[0] === 'th' && '_img' in cell[2] && st.section === 'exam') newSeries(cell[2]._img);
+          if (cell[0] === 'th' && '_img' in cell[2] && st.section === 'exam') newSeries(cell[2]._img || norm(cell[1]).replace(/-/g, '_') || 'Unknown');
           else if (cell[0] === 'th' && norm(cell[1]) === 'Recon Details') st.mode = 'recon';
           else if (cell[0] === 'th' && cell[2].colspan === '17' && (cell[2].class || '').includes('textLeft')) st.pending_label = norm(cell[1]);
         }
