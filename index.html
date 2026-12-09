@@ -49,35 +49,36 @@
       <label class="tog" title="Child tab protocols, plus paediatric SureExposure and SureIQ presets. Untick to leave paediatrics out everywhere."><input type="checkbox" id="optChild"><span>Paediatric <i class="n" id="nChild"></i></span></label>
       <label class="tog" title="Trauma tab protocols, plus any with Trauma or Bastion in the name"><input type="checkbox" id="optTrauma"><span>Trauma <i class="n" id="nTrauma"></i></span></label>
     </div>
-    <div class="optgroup"><span class="lab">Series</span>
+    <div class="optgroup cmpopt"><span class="lab">Series</span>
       <label class="tog" title="Scan projection radiograph (SPR) kV and mA, matched by tube angle"><input type="checkbox" id="optScouts"><span>SPRs</span></label>
       <label class="tog" title="Single-level checking scans: SureStart, S&amp;S and S&amp;V series (bolus tracking, biopsy guidance)"><input type="checkbox" id="optBolus"><span>Monitoring scans</span></label>
       <label class="tog" title="Injector protocol linked to each series, and its preset: flow rate, volume, concentration, duration, ratio"><input type="checkbox" id="optContrast"><span>Injector / contrast</span></label>
     </div>
-    <div class="optgroup"><span class="lab">Scan</span>
+    <div class="optgroup cmpopt"><span class="lab">Scan</span>
       <label class="tog" title="Scan field of view (CFOV), which sets the bowtie filter"><input type="checkbox" id="optCFOV"><span>CFOV</span></label>
       <label class="tog" title="ECG-gated scans: ECG mode, phase, heart rate, beat, time resolution, cardiac recon mode, and the cardiac phases reconstructed"><input type="checkbox" id="optCardiac"><span>Cardiac / ECG</span></label>
     </div>
-    <div class="optgroup"><span class="lab">Recon</span>
+    <div class="optgroup cmpopt"><span class="lab">Recon</span>
       <label class="tog" title="Reconstruction kernel (FC) on each recon"><input type="checkbox" id="optReconKernel"><span>Kernel</span></label>
       <label class="tog" title="SureIQ preset, recon process (AIDR / AiCE / FBP) and filter (e.g. UE0) on each recon. The filter comes from the SureIQ preset"><input type="checkbox" id="optReconIq"><span>SureIQ / process</span></label>
       <label class="tog" title="SEMAR metal artefact reduction, BHC and OSR on each recon"><input type="checkbox" id="optReconArtefact"><span>Artefact reduction</span></label>
       <label class="tog" title="Flags recon sets (type and slice thickness) that most scanners have but this one doesn't, compares slice interval on each recon, and compares the MultiView reformats made from each volume (shown as plane thickness/interval)"><input type="checkbox" id="optReconSlices"><span>Slice thickness / interval</span></label>
     </div>
+    <p class="note" id="singleNote" hidden>One scanner loaded: every series and setting is shown. Add another scanner to choose what is compared.</p>
     <details class="moreopts" id="moreOpts"><summary title="Less often used options. The number shows how many are changed from their default.">More options <span id="moreOn"></span></summary>
       <div class="morepanel">
         <div class="optgroup"><span class="lab">Protocols</span>
           <label class="tog" title="Protocols with Subtraction in the name. Untick to leave them out."><input type="checkbox" id="optSubtraction"><span>Subtraction <i class="n" id="nSubtraction"></i></span></label>
           <label class="tog" title="Names containing QA, phantom, calibration, research, service, test or backup"><input type="checkbox" id="optNonClin"><span>QA / non-clinical <i class="n" id="nNonClin"></i></span></label>
         </div>
-        <div class="optgroup"><span class="lab">Scan</span>
+        <div class="optgroup cmpopt"><span class="lab">Scan</span>
           <label class="tog" title="Scan delay after injection, wait between phases, and dynamic start/end times and number of scans"><input type="checkbox" id="optTiming"><span>Timing / delays</span></label>
           <label class="tog" title="Craniocaudal or caudocranial, for scans and SPRs"><input type="checkbox" id="optDirection"><span>Direction</span></label>
           <label class="tog" title="Start and end positions on scans, SPRs and recons. Usually set per patient. Scan range is never compared: it is calculated from start and end"><input type="checkbox" id="optPositions"><span>Start / end positions</span></label>
           <label class="tog" title="Pre-scan and post-scan voice prompts on scans and SPRs, and SureStart voice timing. They don't change the scan, so differences are Tidy-up"><input type="checkbox" id="optVoice"><span>Voice prompts</span></label>
           <label class="tog" title="Whether each scan starts on a manual button press (P) or automatically (A). Tidy-up"><input type="checkbox" id="optStart"><span>Scan start (manual / auto)</span></label>
         </div>
-        <div class="optgroup"><span class="lab">Recon</span>
+        <div class="optgroup cmpopt"><span class="lab">Recon</span>
           <label class="tog" title="Display field of view (D-FOV) on each recon. Often adjusted per patient"><input type="checkbox" id="optReconDfov"><span>D-FOV</span></label>
         </div>
       </div>

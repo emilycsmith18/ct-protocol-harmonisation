@@ -20,6 +20,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Subtraction protocols (name contains "subtract") are included by default and can be excluded with the Subtraction toggle.
 - QA/non-clinical protocols are excluded by default.
 - Protocols with no diagnostic series are excluded.
+- With only one scanner loaded nothing is compared, so every series and setting is shown on the protocol cards and in the side-by-side view, and the Series, Scan and Recon toggles are hidden.
 - Optional toggles add SPRs (scan projection radiographs), monitoring scans (SureStart, S&S and S&V series), injector details (including the injector protocol linked to each series), scan timing/delays, scan direction (scans and SPRs), CFOV, cardiac/ECG settings, start/end positions, voice prompts, and reconstruction details, including D-FOV.
 - With the monitoring toggle on, every compared setting on a monitoring scan is listed: kV, mA, collimation, pitch, rotation time and, for SureStart, mode, intermittent interval, intermittent start ROI 1, threshold start ROI 1/2 and ROI mode.
 - The cardiac/ECG toggle (on by default) compares ECG mode, phase, heart rate, beat, time resolution and cardiac recon mode (e.g. Segment), and the cardiac phases reconstructed on each series (e.g. CTA (75%), PhaseXact), compared as one set per series.

@@ -385,3 +385,6 @@ dialog.excl h4 { margin: 10px 0 0; font-size: .9rem; }
 dialog.excl h4 + .note { margin: 2px 0 4px; }
 dialog.excl ul { margin: 0; padding-left: 18px; }
 dialog.excl li { margin: 1px 0; }
+/* One scanner: nothing is compared, so the comparison toggles are hidden and everything is shown. */
+.optbar.single .cmpopt { display: none; }
+#singleNote { margin: 0; align-self: center; }

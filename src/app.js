@@ -190,6 +190,8 @@ function compute() {
   const fp = focusPool();
   let act = fp ? fp.pool : activeExports();
   const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV, includeCardiac: !!S.settings.includeCardiac, includePositions: !!S.settings.includePositions, includeVoice: !!S.settings.includeVoice, includeStart: !!S.settings.includeStart };
+  // With one scanner nothing is compared, so show every series and setting whatever the comparison toggles say.
+  if (act.length === 1) Object.assign(o, { includeScouts: true, includeSandV: true, includeBolus: true, includeContrast: true, reconGroups: RG.map(([id, g]) => g), includeTiming: true, includeDirection: true, includeCFOV: true, includeCardiac: true, includePositions: true, includeVoice: true, includeStart: true });
   S.opts = o;
   let ref = basisRef(act);
   if (fp && ref && ref.id === fp.focus.id) ref = null;
@@ -299,6 +301,8 @@ function renderSettings() {
   const has = ready().length > 0;
   $('settingsPanel').hidden = !has;
   if (!has) return;
+  const single = !!(S.result && S.result.preps.length === 1);
+  $('settingsPanel').classList.toggle('single', single); $('singleNote').hidden = !single;
   const ps = phases();
   const opts = [['*', 'All loaded exports']].concat(ps.map(p => [p, p ? `${p} exports only` : 'Untagged exports only']));
   $('phaseSel').innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}" ${effPhase() === v ? 'selected' : ''}>${esc(t)} (${v === '*' ? ready().filter(x => x.include).length : ready().filter(x => x.include && (x.phase || '') === v).length})</option>`).join('');
