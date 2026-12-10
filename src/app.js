@@ -711,7 +711,12 @@ function blockHtml(r) {
     const ss = alignRecons(cols.map(x => x.c.series[si]), { pair: reconPairing(), ref: cols.findIndex(x => x.i === R.refIdx) });
     const types = [...new Set(ss.filter(Boolean).map(s => typeName(s.type)))];
     const labels = [...new Set((FO && ss[dsel[0]] ? [ss[dsel[0]]] : ss).filter(Boolean).map(s => s.label).filter(Boolean))];
-    html += `<tr class="series"><th>Series ${si + 1}</th><th colspan="${ncol}">${esc(types.join(' / '))}${labels.length ? ' <span class="muted" style="font-weight:400">' + esc(labels.join(' / ')) + '</span>' : ''}${ss.some(s => !s) ? ' <span class="flag">≠ not on every scanner</span>' : ''}${types.length > 1 ? ' <span class="flag">≠ series type differs</span>' : ''}</th></tr>`;
+    // Console series numbers, as on the scanner and in the export: each SPR counts as its own series, and series left out
+    // of the comparison still count. Shown per scanner when they differ.
+    const noAt = k => [...new Set(dsel.map(j => ss[j] ? consoleSeriesNo(cols[j].exp.exams[cols[j].c.ei], ss[j].si) + k : null).filter(v => v != null))].join(' / ');
+    const head = (k, ty) => `<tr class="series"><th>Series ${noAt(k)}</th><th colspan="${ncol}">${esc(ty || types.join(' / '))}${labels.length && !ty ? ' <span class="muted" style="font-weight:400">' + esc(labels.join(' / ')) + '</span>' : ''}${ss.some(s => !s) ? ' <span class="flag">≠ not on every scanner</span>' : ''}${types.length > 1 ? ' <span class="flag">≠ series type differs</span>' : ''}</th></tr>`;
+    const spr = ss.some(s => s && s.type === 'Scanogram');
+    if (!spr) html += head(0);
     const names = []; const seen = new Set();
     ss.forEach(s => s && s.fields.forEach(([f]) => { if (f !== 'type' && !seen.has(f)) { seen.add(f); names.push(f); } }));
     const rn = f => { const m = /^R(\d+) /.exec(f); return m ? +m[1] : 0; }; // recon slots in order, after the series fields
@@ -735,7 +740,9 @@ function blockHtml(r) {
       }).join('') + majTd;
       return `<tr class="${dis ? 'dis' : ''} ${compared ? '' : 'other'}"><th class="fld" scope="row">${esc(f)}</th>${tds}</tr>`;
     };
+    let lastSpr = 0;
     for (const f of names) {
+      if (spr) { const m = /^SPR (\d+) /.exec(f), k = m ? +m[1] : lastSpr || 1; if (k !== lastSpr) { html += head(k - 1, typeName('Scanogram') + ' ' + k); lastSpr = k; } }
       // Recons are compared only between scanners that have that recon; an extra or missing one isn't a setting difference
       // (missing recon sets are listed in the review lists when the slice thickness / interval toggle is on).
       const slot = /^R\d+ /.exec(f), has = s => !slot || s.fields.some(z => z[0].startsWith(slot[0]));
@@ -1178,7 +1185,7 @@ function renderSingle(R, rows, bodySort, PTR) {
       const ex0 = exp.exams[c.ei], n0 = consoleSeriesNo(ex0, s.si), n1 = consoleSeriesNo(ex0, s.si + 1) - 1; const no = n1 > n0 ? n0 + '\u2013' + n1 : n0; // console series number (each SPR counts)
       if (s.type === 'Scanogram') {
         const sc = ((exp.exams[c.ei] || {}).series || [])[s.si]; const list = (sc && sc.scanogram) || [];
-        return `<tr><td class="num">${no}</td><td>${esc(ty)}</td><td colspan="5">${list.map(q => `${esc(cv(q['Scano angle']))}\u00b0 (${esc(scanoView(q['Scano angle'], isDecub(c.name)).replace(' (decub)', ', decub'))}): ${esc(cv(q.kV))} kV, ${esc(cv(q.mA))} mA`).join(' <span class="muted">then</span> ')}</td><td></td></tr>`;
+        return list.map((q, k) => `<tr><td class="num">${n0 + k}</td><td>${esc(ty)}</td><td colspan="5">${[q].map(q => `${esc(cv(q['Scano angle']))}\u00b0 (${esc(scanoView(q['Scano angle'], isDecub(c.name)).replace(' (decub)', ', decub'))}): ${esc(cv(q.kV))} kV, ${esc(cv(q.mA))} mA`).join('')}</td><td></td></tr>`).join('') || `<tr><td class="num">${no}</td><td>${esc(ty)}</td><td colspan="5"></td><td></td></tr>`;
       }
       if (s.type === 'ContrastPreset') return `<tr><td class="num">${no}</td><td>Injector</td><td colspan="5">${esc(g(s, 'Name') || '\u2014')}${g(s, 'Flow Rate (mL/s)') ? ` <span class="muted">${esc(g(s, 'Flow Rate (mL/s)'))} mL/s, ${esc(g(s, 'Volume (mL)'))} mL</span>` : ''}</td><td></td></tr>`;
       const n = g(s, 'Recons (n)');
