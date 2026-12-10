@@ -8,7 +8,7 @@ These are the current behaviours that should not be changed accidentally. They a
 - Compares **User** protocols; factory Default and Service trees are excluded.
 - Each series is recognised by the series-type icon in its header. Where the export leaves the icon blank (e.g. the shuttle helical `Sh-Helical` used for perfusion), the header text gives the series type, so the series is not lost.
 - Shuttle helical rows leave out the cell for their blank Mode setting; the parser spots this (a collimation where Mode should be) and keeps the later values in their own columns.
-- The exports panel's **Not compared** button lists, for each scanner, the User protocols left out of the comparison and why (Trauma, QA / non-clinical, Subtraction, Paediatric, or no diagnostic series), under the current options.
+- The exports panel's **Not compared** button lists, for each scanner, the User protocols left out for a reason other than the protocol toggles (currently: no diagnostic series). Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed there.
 - Scanner labels are inferred from folder names because the export itself does not contain a reliable scanner name; users can correct them.
 - Current tested scope is Aquilion Prime SP and Aquilion ONE 320, software V10.x.
 - Real exports remain on the user's device and are not uploaded by the app.

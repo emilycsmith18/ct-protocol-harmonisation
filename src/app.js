@@ -229,23 +229,25 @@ function renderExports() {
     <th class="num" title="Exam plans in every tree (User, Default, Service)">All plans</th><th class="num">User plans</th><th class="num" title="Series in every tree, SPRs excluded">Series</th><th class="num" title="Entries in the User SureExposure tables, adult and child">SureExposure presets</th><th class="num" title="User plans compared after exclusions">Compared</th><th>Source</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <div class="exclrow"><p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = User protocols left after the exclusions.</p>
-    ${S.result ? `<button class="btn small" type="button" id="exclOpen">Not compared (${int(S.result.preps.reduce((n, p) => n + p.excluded.length, 0))})</button>` : ''}</div>`;
+    ${S.result ? `<button class="btn small" type="button" id="exclOpen">Not compared (${int(S.result.preps.reduce((n, p) => n + notCompared(p).length, 0))})</button>` : ''}</div>`;
 }
-/* The User protocols each scanner leaves out of the comparison, and why, so nothing drops out unseen. */
-const EXCL_WHY = { 'Trauma': 'Trauma section, or "trauma" / "bastion" in the name (Trauma toggle)', 'QA / non-clinical': 'Name suggests QA or non-clinical use: QA, phantom, calibration, research, service, test or backup (QA / non-clinical toggle)', 'Subtraction': '"Subtract" in the name (Subtraction toggle)', 'Paediatric': 'Paediatric protocol (Paediatric toggle)', 'No diagnostic series': 'Only SPRs or monitoring scans were found' };
+/* User protocols a scanner leaves out for a reason other than the protocol toggles (Trauma, QA, Subtraction, Paediatric),
+   i.e. exceptions that could hide a protocol unexpectedly, so nothing drops out unseen. */
+const EXCL_WHY = { 'No diagnostic series': 'Only SPRs or monitoring scans were found, so there is nothing to compare. If the protocol does have a diagnostic scan, the export may be in a form the app does not read yet.' };
+const notCompared = p => p.excluded.filter(z => z.why in EXCL_WHY);
 function exclDialog() {
   const R = S.result; if (!R) return;
   let d = $('exclDlg');
   if (!d) { d = document.createElement('dialog'); d.id = 'exclDlg'; d.className = 'excl'; document.body.appendChild(d);
     d.addEventListener('click', e => { if (e.target === d || e.target.closest('.close')) d.close(); }); }
   const secs = R.preps.map(p => {
-    const by = new Map(); p.excluded.forEach(z => { if (!by.has(z.why)) by.set(z.why, []); by.get(z.why).push(z); });
+    const by = new Map(); notCompared(p).forEach(z => { if (!by.has(z.why)) by.set(z.why, []); by.get(z.why).push(z); });
     const body = [...by].map(([why, zs]) => `<h4>${esc(why)} <span class="muted">· ${zs.length}</span></h4><p class="note">${esc(EXCL_WHY[why] || '')}</p>
       <ul>${zs.map(z => `<li>${esc(z.name)} <span class="muted">${esc([z.ptype, z.region].filter(Boolean).join(' · '))}</span></li>`).join('')}</ul>`).join('');
-    return `<section><h3>${esc(p.exp.label)} <span class="muted">· ${p.excluded.length} not compared</span></h3>${body || '<p class="note">Every User protocol is compared.</p>'}</section>`;
+    return `<section><h3>${esc(p.exp.label)} <span class="muted">· ${notCompared(p).length} not compared</span></h3>${body || '<p class="note">None.</p>'}</section>`;
   }).join('');
   d.innerHTML = `<div class="head"><h2>Not compared</h2><button class="btn small close" type="button">Close</button></div>
-    <p class="note">User protocols each scanner leaves out of the comparison under the current options. Protocols only in the factory Default or Service trees are never compared and are not listed. Change the toggles above to include any of these.</p>${secs}`;
+    <p class="note">User protocols each scanner leaves out of the comparison for a reason other than the protocol toggles. Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed; those toggles show how many they leave out.</p>${secs}`;
   d.showModal();
 }
 $('exportsTable').addEventListener('change', e => {
