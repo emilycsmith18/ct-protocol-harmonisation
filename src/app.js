@@ -693,6 +693,47 @@ function renderCompare() {
   $('selChips').innerHTML = rows.map(r => `<span class="chip sel">${esc(r.ptype)} · ${esc(r.name)}<button type="button" data-k="${esc(r.rowKey)}" aria-label="Remove ${esc(r.name)}">×</button></span>`).join('');
   $('cmpBody').innerHTML = rows.length ? rows.map(blockHtml).join('') : `<div class="empty"><strong>Pick a protocol to compare</strong><span>Type a name above, or select a row in the matrix. Every scanner's settings appear side by side, and rows where they disagree are highlighted.</span></div>`;
 }
+/* Download one protocol's side-by-side table, as shown (current options, focus and "Show every parameter"). */
+function blockStem(b) { const t = b.querySelector('.block-head h3').textContent, pt = b.querySelector('.block-head .tag').textContent;
+  return ('Protocol comparison ' + pt + ' ' + t + ' ' + new Date().toISOString().slice(0, 10)).replace(/[\\/:*?"<>|]+/g, '-'); }
+function blockHTMLDoc(b) {
+  const R = S.result, c = b.cloneNode(true); c.querySelectorAll('button, .blockdl').forEach(x => x.remove());
+  const css = [...document.querySelectorAll('style')].map(s => s.textContent).join('\n');
+  const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const scanners = R.preps.map(p => p.exp.label + (p.exp.phase ? ' (' + p.exp.phase + ')' : '') + (p.exp.date ? ' ' + p.exp.date : '')).join(', ');
+  const list = (R.opts && R.opts.tree) === 'Service' ? 'Service protocols · ' : '';
+  return `<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(blockStem(b))}</title>
+<style>${css}
+:root{padding:0}body{margin:0}
+table.detail thead th,table.detail th.fld,table.detail tr.series th:first-child{position:static}
+.tablebox{max-height:none;overflow:visible}
+.exphead{display:grid;gap:4px;margin-bottom:12px}.exphead .meta{color:var(--muted);font-size:.85rem}
+@media print{@page{size:A4 landscape;margin:10mm}body{background:#fff}.wrap{padding:0;max-width:none}table.detail{font-size:8.5pt}tr{page-break-inside:avoid}
+*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body><div class="wrap">
+<div class="exphead"><div class="eyebrow">Canon Aquilion · CT Protocol Compare</div><h1>Protocol comparison</h1>
+<div class="meta">${esc(scanners)}<br>${esc(list)}Compared against ${esc(basisName())} · highlighted rows differ · generated ${today} · CT Protocol Compare ${esc(APP_VERSION)}</div></div>
+<section class="panel" id="cmpPanel"><div id="cmpBody">${c.outerHTML}</div></section>
+</div></body></html>`;
+}
+function blockCSV(b) {
+  const q = v => { v = String(v ?? '').trim(); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  const t = b.querySelector('table.detail'), head = [...t.tHead.rows[0].cells].map(x => x.firstChild ? x.firstChild.textContent : x.textContent);
+  const lines = [[b.querySelector('.block-head .tag').textContent + ' · ' + b.querySelector('.block-head h3').textContent].map(q).join(','), ['Series', ...head, 'Differs'].map(q).join(',')];
+  let ser = '';
+  for (const tr of t.tBodies[0].rows) {
+    if (tr.classList.contains('series')) { ser = tr.cells[0].textContent + ' · ' + tr.cells[1].firstChild.textContent.trim(); continue; }
+    if (tr.cells.length < 2) continue;
+    lines.push([ser, ...[...tr.cells].map(x => x.textContent.replace(/^≠\s*/, '')), tr.classList.contains('dis') ? 'yes' : ''].map(q).join(','));
+  }
+  return '﻿' + lines.join('\r\n');
+}
+$('cmpBody').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-dl]'); if (!btn || !S.result) return;
+  const b = btn.closest('.block');
+  if (btn.dataset.dl === 'csv') offer(blockStem(b) + '.csv', blockCSV(b)); else offer(blockStem(b) + '.html', blockHTMLDoc(b));
+});
 function ruleNotes(r, cols) {
   return rulesOn().filter(u => u.on !== 'preset' && ruleMatches(u, r.name, r.ptype, '', (r.regions || [])[0])).map(u => {
     const parts = cols.filter(x => !u.scanner || u.scanner.toLowerCase() === x.exp.label.toLowerCase()).map(x => { const rc = ruleCheck({ ...u, scanner: '' }, x.exp, x.c); const ok = rc.length ? rc.every(z => z.ok) : false;
@@ -763,7 +804,7 @@ function blockHtml(r) {
   const verdict = FO && !r.cells[S.focus] ? `<span class="flag">\u2715 Not on ${esc(fl)}</span>`
     : nDis ? `<span class="flag">≠ ${nDis} setting${nDis > 1 ? 's differ' : ' differs'} ${FO ? 'from most scanners' : 'between scanners'}</span>`
     : R.preps.length === 1 ? '' : `<span style="color:var(--same);font-weight:500">✓ ${FO ? 'Matches most scanners' : 'Identical on every scanner that has it'}</span>`;
-  return `<div class="block"><div class="block-head"><span class="tag">${esc(r.ptype)}</span><h3>${esc(r.name)}</h3>${r.occ > 1 ? `<span class="muted">${ordinal(r.occ)} console entry</span>` : ''}${verdict}</div>
+  return `<div class="block"><div class="block-head"><span class="tag">${esc(r.ptype)}</span><h3>${esc(r.name)}</h3>${r.occ > 1 ? `<span class="muted">${ordinal(r.occ)} console entry</span>` : ''}${verdict}<span class="blockdl"><button class="btn small" type="button" data-dl="html" title="Save this comparison table as a web page (opens in any browser; print or save as PDF from there)">Download</button><button class="btn small" type="button" data-dl="csv" title="Save this comparison table as a CSV file for Excel">CSV</button></span></div>
     ${r.variants.length > 1 ? `<div class="note"><span class="flag">⚑</span> Spelt ${r.variants.length} ways: ${r.variants.map(v => '“' + esc(v) + '”').join(', ')}</div>` : ''}
     ${missing.length ? `<div class="note">Not on ${esc(missing.join(', '))}.</div>` : ''}
     ${ruleNotes(r, dcols)}

@@ -390,3 +390,4 @@ dialog.excl li { margin: 1px 0; }
 #singleNote { margin: 0; align-self: center; }
 /* Service protocol list: the User protocol toggles (Paediatric, Trauma, Subtraction, QA) don't apply. */
 .optbar.svc .usertog { display: none; }
+.block-head .blockdl { margin-left: auto; display: inline-flex; gap: 6px; align-self: center; }
