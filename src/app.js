@@ -32,7 +32,7 @@ const saveSettings = () => { if (viewingSaved) return; try { localStorage.setIte
 /* ---------- state ---------- */
 // Series types as shown to users: vendor-neutral name for the scout image.
 const typeName = t => (t === 'Scanogram' ? 'SPR' : t);
-const DEFAULTS = { includeBolus: false, phase: null, picks: [], todo: null, excludeTrauma: true, excludeNonClinical: true, includeScouts: false, ptype: '', region: '', q: '', onlyDiff: false, includeCardiac: true };
+const DEFAULTS = { tree: 'User', includeBolus: false, phase: null, picks: [], todo: null, excludeTrauma: true, excludeNonClinical: true, includeScouts: false, ptype: '', region: '', q: '', onlyDiff: false, includeCardiac: true };
 const S = { exports: [], settings: { ...DEFAULTS, ...loadSettings() }, result: null, todos: [], showAll: false };
 // S&V used to have its own toggle; it now shares the monitoring toggle (includeBolus).
 if (S.settings.includeSandV) S.settings.includeBolus = true; delete S.settings.includeSandV;
@@ -189,7 +189,7 @@ const focusOn = () => !!(S.result && S.focus >= 0);
 function compute() {
   const fp = focusPool();
   let act = fp ? fp.pool : activeExports();
-  const o = { excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV, includeCardiac: !!S.settings.includeCardiac, includePositions: !!S.settings.includePositions, includeVoice: !!S.settings.includeVoice, includeStart: !!S.settings.includeStart };
+  const o = { tree: S.settings.tree === 'Service' ? 'Service' : 'User', excludeChild: !!S.settings.excludeChild, excludeTrauma: S.settings.excludeTrauma, excludeSubtraction: !!S.settings.excludeSubtraction, excludeNonClinical: S.settings.excludeNonClinical, includeScouts: !!S.settings.includeScouts, includeSandV: !!S.settings.includeBolus, includeBolus: !!S.settings.includeBolus, includeContrast: !!S.settings.includeContrast, reconGroups: RG.filter(([id, g]) => S.settings['recon' + id]).map(([id, g]) => g), includeTiming: !!S.settings.includeTiming, includeDirection: !!S.settings.includeDirection, includeCFOV: !!S.settings.includeCFOV, includeCardiac: !!S.settings.includeCardiac, includePositions: !!S.settings.includePositions, includeVoice: !!S.settings.includeVoice, includeStart: !!S.settings.includeStart };
   // With one scanner nothing is compared, so show every series and setting whatever the comparison toggles say.
   if (act.length === 1) Object.assign(o, { includeScouts: true, includeSandV: true, includeBolus: true, includeContrast: true, reconGroups: RG.map(([id, g]) => g), includeTiming: true, includeDirection: true, includeCFOV: true, includeCardiac: true, includePositions: true, includeVoice: true, includeStart: true });
   S.opts = o;
@@ -228,7 +228,7 @@ function renderExports() {
     <thead><tr><th><span class="sr" title="Include in comparison">Use</span></th><th>Scanner</th><th>Tag</th><th>Report date</th><th>Model · software</th>
     <th class="num" title="Exam plans in every tree (User, Default, Service)">All plans</th><th class="num">User plans</th><th class="num" title="Series in every tree, SPRs excluded">Series</th><th class="num" title="Entries in the User SureExposure tables, adult and child">SureExposure presets</th><th class="num" title="User plans compared after exclusions">Compared</th><th>Source</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
-    <div class="exclrow"><p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = User protocols left after the exclusions.</p>
+    <div class="exclrow"><p class="note" style="margin:0">All plans, User plans and Series count every tree, as in the analysis parse check. Compared = protocols compared from the chosen protocol list (User or Service), after the exclusions.</p>
     ${S.result ? `<button class="btn small" type="button" id="exclOpen">Not compared (${int(S.result.preps.reduce((n, p) => n + notCompared(p).length, 0))})</button>` : ''}</div>`;
 }
 /* User protocols a scanner leaves out for a reason other than the protocol toggles (Trauma, QA, Subtraction, Paediatric),
@@ -247,7 +247,7 @@ function exclDialog() {
     return `<section><h3>${esc(p.exp.label)} <span class="muted">· ${notCompared(p).length} not compared</span></h3>${body || '<p class="note">None.</p>'}</section>`;
   }).join('');
   d.innerHTML = `<div class="head"><h2>Not compared</h2><button class="btn small close" type="button">Close</button></div>
-    <p class="note">User protocols each scanner leaves out of the comparison for a reason other than the protocol toggles. Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed; those toggles show how many they leave out.</p>${secs}`;
+    <p class="note">Protocols from the chosen list (User or Service) each scanner leaves out of the comparison for a reason other than the protocol toggles. Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed; those toggles show how many they leave out.</p>${secs}`;
   d.showModal();
 }
 $('exportsTable').addEventListener('change', e => {
@@ -305,6 +305,9 @@ function renderSettings() {
   if (!has) return;
   const single = !!(S.result && S.result.preps.length === 1);
   $('settingsPanel').classList.toggle('single', single); $('singleNote').hidden = !single;
+  { const svc = S.settings.tree === 'Service', n = t => activeExports().reduce((k, x) => k + (x.exams || []).filter(e => e.tree === t).length, 0);
+    $('treeSel').innerHTML = [['User', 'User'], ['Service', 'Service']].map(([v, t]) => `<option value="${v}" ${(svc ? 'Service' : 'User') === v ? 'selected' : ''}>${t} (${int(n(v))})</option>`).join('');
+    $('settingsPanel').classList.toggle('svc', svc); }
   const ps = phases();
   const opts = [['*', 'All loaded exports']].concat(ps.map(p => [p, p ? `${p} exports only` : 'Untagged exports only']));
   $('phaseSel').innerHTML = opts.map(([v, t]) => `<option value="${esc(v)}" ${effPhase() === v ? 'selected' : ''}>${esc(t)} (${v === '*' ? ready().filter(x => x.include).length : ready().filter(x => x.include && (x.phase || '') === v).length})</option>`).join('');
@@ -345,6 +348,7 @@ function setupFolds() {
   });
 }
 $('phaseSel').onchange = e => { S.settings.phase = e.target.value; changed(); };
+$('treeSel').onchange = e => { S.settings.tree = e.target.value; S.settings.picks = []; S.settings.ptype = ''; S.settings.region = ''; changed(); };
 $('basisSel').onchange = e => { S.settings.basis = e.target.value; changed(); };
 /* comparison basis: 'majority' or the id of a reference export (falls back to majority if it isn't in the comparison) */
 function basisRef(act) { const b = S.settings.basis; return b && b !== 'majority' ? (act || activeExports()).find(x => x.id === b) || null : null; }

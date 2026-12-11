@@ -5,10 +5,10 @@ These are the current behaviours that should not be changed accidentally. They a
 ## Input and scope
 
 - Reads Canon Aquilion EP Export `ProtocolSummary.html` files in the browser.
-- Compares **User** protocols; factory Default and Service trees are excluded.
+- Compares **User** protocols by default. The **List** switch in the options bar changes this to the **Service** protocols (QA, physics and engineer scans) instead; the two lists are never mixed, and factory Default protocols are never compared. In Service mode the Paediatric, Trauma, Subtraction and QA / non-clinical toggles do not apply (and are hidden), S&V, S&S and SureStart series count as scans rather than monitoring scans, and SureExposure is resolved from the Adult presets. SureExposure and SureIQ preset comparisons always use the User presets.
 - Each series is recognised by the series-type icon in its header. Where the export leaves the icon blank (e.g. the shuttle helical `Sh-Helical` used for perfusion), the header text gives the series type, so the series is not lost.
 - Shuttle helical rows leave out the cell for their blank Mode setting; the parser spots this (a collimation where Mode should be) and keeps the later values in their own columns.
-- The exports panel's **Not compared** button lists, for each scanner, the User protocols left out for a reason other than the protocol toggles (currently: no diagnostic series). Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed there.
+- The exports panel's **Not compared** button lists, for each scanner, the protocols from the chosen list left out for a reason other than the protocol toggles (currently: no diagnostic series). Protocols left out by the Paediatric, Trauma, Subtraction or QA / non-clinical toggles are not listed there.
 - Scanner labels are inferred from folder names because the export itself does not contain a reliable scanner name; users can correct them.
 - Current tested scope is Aquilion Prime SP and Aquilion ONE 320, software V10.x.
 - Real exports remain on the user's device and are not uploaded by the app.

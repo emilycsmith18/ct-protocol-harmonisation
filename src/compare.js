@@ -85,17 +85,23 @@ function buildProtocols(exp, o) {
   const RK = reconKeys(o);
   const occ = new Map();
   exp.exams.forEach((e, ei) => {
-    if (e.tree !== 'User') return;
-    const ptype = e.ptype || '';
+    // Protocol list: User (the default) or Service. Service protocols are mostly QA / physics scans built from S&V and
+    // S&S series, so there every series except SPRs and injector settings counts as a scan, and the protocol toggles
+    // (Paediatric, Trauma, Subtraction, QA / non-clinical) do not apply.
+    const svc = o.tree === 'Service';
+    if (e.tree !== (svc ? 'Service' : 'User')) return;
+    const ptype = e.ptype || (svc ? 'Service' : '');
+    if (!svc) {
     if (o.excludeChild && ptype === 'Child') { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Paediatric' }); return; }
     if (o.excludeTrauma && (ptype === 'Trauma' || TRAUMA_NAME.test(e.name))) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Trauma' }); return; }
     if (o.excludeSubtraction && SUBTRACTION_NAME.test(e.name)) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'Subtraction' }); return; }
     if (o.excludeNonClinical && EXCL_NAME.test(e.name)) { excluded.push({ ptype, name: e.name, region: e.region || '', why: 'QA / non-clinical' }); return; }
+    }
     const series = [];
     let nDiag = 0;
     e.series.forEach((s, si) => {
       const type = s.type.replace(/^GG_/, '');
-      const scout = NON_DIAG.has(type);
+      const scout = NON_DIAG.has(type) && !(svc && type !== 'Scanogram' && type !== 'ContrastPreset');
       if (scout && !(type === 'Scanogram' ? o.includeScouts : type === 'SandV' ? (o.includeSandV ?? o.includeScouts) : type === 'ContrastPreset' ? !!o.includeContrast : (o.includeBolus ?? o.includeScouts))) return;
       if (!scout) nDiag++;
       const f = [['type', type]];
@@ -115,7 +121,7 @@ function buildProtocols(exp, o) {
         for (const k of SCOUT_EXTRA.ContrastPreset) add(k, s.params[k]);
       } else {
         add('kV', s.params.kV);
-        add('AEC / mA', resolveMA(s.params, ptype, lookup));
+        add('AEC / mA', resolveMA(s.params, svc ? 'Adult' : ptype, lookup));
         add('Collimation', s.params.Collimation);
         add('Pitch', pitchOf(s.params));
         add('Rotation time (s)', s.params['Rotation time (s)']);

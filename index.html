@@ -45,7 +45,8 @@
   <section class="optbar" id="settingsPanel" aria-label="Comparison options" hidden>
     <div class="optgroup"><label class="lab" for="phaseSel">Compare</label><select id="phaseSel"></select></div>
     <div class="optgroup"><label class="lab" for="basisSel">against</label><select id="basisSel" title="What each scanner is checked against: the most common setting across scanners, or one reference scanner"></select></div>
-    <div class="optgroup"><span class="lab">Protocols</span>
+    <div class="optgroup"><label class="lab" for="treeSel" title="Which protocol list on the scanner to compare: User (clinical protocols) or Service (QA, physics and engineer protocols). Factory Default protocols are never compared.">List</label><select id="treeSel"></select></div>
+    <div class="optgroup usertog"><span class="lab">Protocols</span>
       <label class="tog" title="Child tab protocols, plus paediatric SureExposure and SureIQ presets. Untick to leave paediatrics out everywhere."><input type="checkbox" id="optChild"><span>Paediatric <i class="n" id="nChild"></i></span></label>
       <label class="tog" title="Trauma tab protocols, plus any with Trauma or Bastion in the name"><input type="checkbox" id="optTrauma"><span>Trauma <i class="n" id="nTrauma"></i></span></label>
     </div>
@@ -67,7 +68,7 @@
     <p class="note" id="singleNote" hidden>One scanner loaded: every series and setting is shown. Add another scanner to choose what is compared.</p>
     <details class="moreopts" id="moreOpts"><summary title="Less often used options. The number shows how many are changed from their default.">More options <span id="moreOn"></span></summary>
       <div class="morepanel">
-        <div class="optgroup"><span class="lab">Protocols</span>
+        <div class="optgroup usertog"><span class="lab">Protocols</span>
           <label class="tog" title="Protocols with Subtraction in the name. Untick to leave them out."><input type="checkbox" id="optSubtraction"><span>Subtraction <i class="n" id="nSubtraction"></i></span></label>
           <label class="tog" title="Names containing QA, phantom, calibration, research, service, test or backup"><input type="checkbox" id="optNonClin"><span>QA / non-clinical <i class="n" id="nNonClin"></i></span></label>
         </div>

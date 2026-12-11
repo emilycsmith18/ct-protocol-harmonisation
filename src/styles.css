@@ -388,3 +388,5 @@ dialog.excl li { margin: 1px 0; }
 /* One scanner: nothing is compared, so the comparison toggles are hidden and everything is shown. */
 .optbar.single .cmpopt { display: none; }
 #singleNote { margin: 0; align-self: center; }
+/* Service protocol list: the User protocol toggles (Paediatric, Trauma, Subtraction, QA) don't apply. */
+.optbar.svc .usertog { display: none; }
